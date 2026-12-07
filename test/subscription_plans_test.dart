@@ -7,6 +7,16 @@ import 'package:seneb_law/features/subscription/subscription_controller.dart';
 import 'package:seneb_law/features/subscription/subscription_service.dart';
 import 'package:seneb_law/features/subscription/subscription_ui.dart';
 
+class _TestController extends SubscriptionController {
+  _TestController(SubscriptionService service)
+    : super(service: service, staffId: 'test');
+
+  void confirmEmail() {
+    email = 'test@example.com';
+    notifyListeners();
+  }
+}
+
 void main() {
   testWidgets('subscription page keeps login and activation above the plans', (
     tester,
@@ -15,20 +25,38 @@ void main() {
       directory: Directory.current,
       enabled: true,
     );
-    final controller = SubscriptionController(
-      service: service,
-      staffId: 'test',
-    );
+    final controller = _TestController(service);
     addTearDown(service.close);
     addTearDown(controller.dispose);
-    Widget screen() =>
-        MaterialApp(home: SubscriptionScreen(controller: controller));
-    await tester.pumpWidget(screen());
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: SubscriptionBanner(
+              controller: controller,
+              onOpen: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => SubscriptionScreen(controller: controller),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.textContaining('الباقات والاشتراكات'));
+    await tester.pumpAndSettle();
     expect(find.text('إرسال كود الدخول'), findsOneWidget);
-    controller.email = 'test@example.com';
-    await tester.pumpWidget(screen());
-    await tester.enterText(find.byType(TextField), '12345678');
-    await tester.tap(find.widgetWithText(FilledButton, 'تفعيل الاشتراك'));
+    final field = find.widgetWithText(TextField, 'كود تفعيل الاشتراك');
+    final activate = find.widgetWithText(FilledButton, 'تفعيل الاشتراك');
+    expect(find.text('الباقات والاشتراكات'), findsOneWidget);
+    expect(field.hitTestable(), findsOneWidget);
+    expect(tester.widget<FilledButton>(activate).onPressed, isNull);
+    await tester.enterText(field, '12345678');
+    controller.confirmEmail();
+    await tester.pump();
+    expect(tester.widget<TextField>(field).controller!.text, '12345678');
+    await tester.tap(activate);
     await tester.pumpAndSettle();
     expect(find.textContaining('ده كود تأكيد البريد'), findsOneWidget);
     expect(find.byType(SubscriptionPlans), findsOneWidget);

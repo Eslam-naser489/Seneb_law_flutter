@@ -52,7 +52,7 @@ class SubscriptionBanner extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        text,
+                        'الباقات والاشتراكات · $text',
                         style: const TextStyle(
                           color: Colors.black87,
                           fontSize: 13,
@@ -126,7 +126,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         listenable: c,
         builder: (context, _) => Scaffold(
           appBar: AppBar(
-            title: const Text('الاشتراك'),
+            title: const Text('الباقات والاشتراكات'),
             leading: BackButton(onPressed: () => context.go('/dashboard')),
           ),
           body: Center(
@@ -155,15 +155,35 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            c.email == null
-                                ? 'تأكيد البريد الإلكتروني'
-                                : 'تفعيل باقة الاشتراك',
+                            'تفعيل باقة الاشتراك',
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                           const SizedBox(height: 16),
+                          TextField(
+                            controller: _activation,
+                            textDirection: TextDirection.ltr,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            onChanged: (_) {
+                              if (_activationFeedback != null) {
+                                setState(() => _activationFeedback = null);
+                              }
+                            },
+                            decoration: const InputDecoration(
+                              labelText: 'كود تفعيل الاشتراك',
+                              hintText: 'الصق كود الاشتراك هنا',
+                              helperText:
+                                  '٣٢ خانة من رسالة «كود تفعيل اشتراك سينب»',
+                            ),
+                          ),
+                          const SizedBox(height: 12),
                           if (c.email != null)
                             Text('الإيميل المؤكد: ${c.email}')
                           else ...[
+                            const Text(
+                              'أكّد الإيميل اللي وصله كود الاشتراك عشان تفعّل الباقة.',
+                            ),
+                            const SizedBox(height: 8),
                             TextField(
                               controller: _email,
                               textDirection: TextDirection.ltr,
@@ -242,33 +262,24 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
                                 ),
                               ),
                           ],
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: c.busy || c.email == null
+                                ? null
+                                : () async {
+                                    final message = await c.activate(
+                                      _activation.text,
+                                    );
+                                    if (!mounted) return;
+                                    setState(
+                                      () => _activationFeedback = message,
+                                    );
+                                  },
+                            child: const Text('تفعيل الاشتراك'),
+                          ),
+                          if (_activationFeedback != null)
+                            Text(_activationFeedback!),
                           if (c.email != null) ...[
-                            TextField(
-                              controller: _activation,
-                              textDirection: TextDirection.ltr,
-                              decoration: const InputDecoration(
-                                labelText: 'كود تفعيل الاشتراك',
-                                helperText:
-                                    '٣٢ حرفًا ورقمًا من رسالة «كود تفعيل اشتراك سينب»',
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: c.busy
-                                  ? null
-                                  : () async {
-                                      final message = await c.activate(
-                                        _activation.text,
-                                      );
-                                      if (!mounted) return;
-                                      setState(
-                                        () => _activationFeedback = message,
-                                      );
-                                    },
-                              child: const Text('تفعيل الاشتراك'),
-                            ),
-                            if (_activationFeedback != null)
-                              Text(_activationFeedback!),
                             const SizedBox(height: 12),
                             OutlinedButton(
                               onPressed: c.busy ? null : () => c.refresh(),
