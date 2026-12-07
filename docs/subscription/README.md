@@ -10,7 +10,7 @@
 
 ## تشغيل لوحة المسؤول
 
-1. في `subscription-admin/config.js` أدخل رابط المشروع ومفتاحه العام anon. استخدم مفتاح الخدمة على الخادم فقط.
+1. انسخ `subscription-admin/config.example.js` إلى `subscription-admin/config.js` بجواره. ضع فيه رابط المشروع والمفتاح العام Publishable أو anon. يقرأ المتصفح هذا الملف أثناء التشغيل ويتجاهله Git. احفظ مفتاح الخدمة ومفتاح Resend في أسرار الدالة على Supabase.
 2. انشر مجلد `subscription-admin` على استضافة ملفات ثابتة عبر HTTPS، أو شغّل اللوحة على جهازك من جذر المشروع:
 
        node subscription-admin/serve.cjs

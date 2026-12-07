@@ -1,7 +1,10 @@
 const el = id => document.getElementById(id);
 let token = '';
 async function call(path, body) {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) throw Error('اضبط بيانات المشروع في config.js أولاً.');
+  if (typeof SUPABASE_URL !== 'string' || !SUPABASE_URL ||
+      typeof SUPABASE_ANON_KEY !== 'string' || !SUPABASE_ANON_KEY) {
+    throw Error('انسخ config.example.js إلى config.js واضبط رابط المشروع والمفتاح العام.');
+  }
   const res = await fetch(SUPABASE_URL + '/' + path, {method:'POST', headers:{
     apikey:SUPABASE_ANON_KEY, ...(token && {Authorization:'Bearer ' + token}), 'Content-Type':'application/json'
   }, body:JSON.stringify(body)});
