@@ -8,6 +8,8 @@ import 'package:seneb_law/core/database/database.dart';
 import 'package:seneb_law/features/finance/domain/finance_models.dart';
 import 'package:seneb_law/features/finance/data/finance_pdf.dart';
 import 'package:seneb_law/features/finance/data/installment_reminders.dart';
+import 'package:seneb_law/features/subscription/subscription_controller.dart';
+import 'package:seneb_law/features/subscription/subscription_service.dart';
 import 'package:seneb_law/features/lawyers/domain/office_models.dart';
 
 void main() {
@@ -54,6 +56,23 @@ void main() {
     ),
     operationKey: key ?? 'op-${sequence++}',
   );
+
+  test('unsubscribed owner can read ledger but cannot post or add clients', () async {
+    final dir = await Directory.systemTemp.createTemp('seneb-entitlement');
+    final service = SubscriptionService(directory: dir, enabled: true);
+    final controller = SubscriptionController(service: service, staffId: ownerId);
+    try {
+      await controller.start();
+      expect(repo.canEdit, isFalse);
+      expect((await repo.clientAccount(client)).entries, isEmpty);
+      await expectLater(post('PAYMENT', 100), throwsA(isA<OfficeFailure>()));
+      await expectLater(repo.addClient(name: 'blocked'), throwsA(isA<OfficeFailure>()));
+    } finally {
+      controller.dispose();
+      service.close();
+      await dir.delete(recursive: true);
+    }
+  });
 
   test(
     'advance, client costs, discounts, refunds and signed corrections balance independently of office cash',

@@ -8,6 +8,7 @@ import '../../shared/presentation/workspace_load.dart';
 import '../domain/report_models.dart';
 import '../data/report_pdf.dart';
 import '../data/report_sharing.dart';
+import '../../finance/presentation/finance_preview.dart';
 
 Uint8List decodeReportLogo(String value) => base64Decode(value);
 Future<void> validateReportLogo(Uint8List bytes) async {
@@ -177,7 +178,11 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => !widget.repo.canEdit && widget.prepared != null
+      ? FinancePreview(bytes: pdf, name: 'seneb-report.pdf', authorize: () async {
+          await widget.repo.prepareReport(widget.prepared!.request);
+        })
+      : Scaffold(
     appBar: AppBar(
       title: const Text('معاينة التقرير'),
       actions: [

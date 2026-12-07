@@ -85,7 +85,7 @@ extension ReportWorkspace on ScopedAppRepository {
   );
 
   Future<ReportContext> reportContext(String caseId) => _read(() async {
-    if (!canEdit) _deny();
+    if (!canReadFinance) _deny();
     final c = await _case(caseId);
     final client =
         await (_db.select(_db.clients)
@@ -149,7 +149,7 @@ extension ReportWorkspace on ScopedAppRepository {
     ReportRequest request, {
     DateTime? createdAt,
   }) => _read(() async {
-    if (!canEdit || !['REPORT', 'RECEIPT', 'STATEMENT'].contains(request.kind)) {
+    if (!canReadFinance || !['REPORT', 'RECEIPT', 'STATEMENT'].contains(request.kind)) {
       _deny();
     }
     if (request.kind == 'STATEMENT' && request.caseId != null) {
@@ -412,7 +412,7 @@ extension ReportWorkspace on ScopedAppRepository {
     final r = await (_db.select(
       _db.caseReports,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
-    if (r == null || !canEdit) _deny();
+    if (r == null || !canReadFinance) _deny();
     if (r.caseId != null) {
       await _case(r.caseId!);
     } else {
@@ -612,6 +612,7 @@ extension ReportWorkspace on ScopedAppRepository {
       );
       return attempt;
     }),
+    backup: true,
   );
 
   Future<void> finishShare(
@@ -649,6 +650,7 @@ extension ReportWorkspace on ScopedAppRepository {
         after: {'status': status},
       );
     }),
+    backup: true,
   );
 
   Future<void> recheckShare(String id) => _read(() async {

@@ -185,7 +185,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      FilledButton(
+                      if (repo.canEdit) FilledButton(
                         onPressed: busy
                             ? null
                             : () => run(() async {
@@ -198,7 +198,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                               }),
                         child: const Text('إضافة حركة'),
                       ),
-                      OutlinedButton(
+                      if (repo.canEdit) OutlinedButton(
                         onPressed: busy
                             ? null
                             : () => run(() async {
@@ -211,7 +211,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                               }),
                         child: const Text('اتفاق أتعاب'),
                       ),
-                      OutlinedButton(
+                      if (repo.canEdit) OutlinedButton(
                         onPressed: busy
                             ? null
                             : () => run(() async {
@@ -292,7 +292,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                     value: 'history',
                                     child: Text('سجل التغييرات'),
                                   ),
-                                  if (e.voidedAt == null) ...[
+                                  if (repo.canEdit && e.voidedAt == null) ...[
                                     if (e.agreementId == null ||
                                         a.agreements.any(
                                           (g) =>
@@ -336,7 +336,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                     ),
                     for (final i in a.installments)
                       ListTile(
-                        trailing: i.voidedAt != null
+                        trailing: !repo.canEdit || i.voidedAt != null
                             ? null
                             : IconButton(
                                 tooltip: 'إعادة جدولة القسط',
@@ -378,7 +378,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                               '${agreementLabels[g.kind]} — ${moneyText(g.amountMinor)}${g.kind == 'HOURLY' ? ' / ساعة' : ''}${g.voidedAt == null ? '' : ' — ملغى'}',
                             ),
                             subtitle: Text(g.terms),
-                            trailing: g.voidedAt != null
+                            trailing: !repo.canEdit || g.voidedAt != null
                                 ? null
                                 : PopupMenuButton<String>(
                                     enabled: !busy,
@@ -423,7 +423,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                   ? 'تخصيص لمستحق'
                                   : 'تخصيص لقسط',
                             ),
-                            trailing: allocation.voidedAt != null
+                            trailing: !repo.canEdit || allocation.voidedAt != null
                                 ? null
                                 : IconButton(
                                     tooltip: 'إلغاء التخصيص',

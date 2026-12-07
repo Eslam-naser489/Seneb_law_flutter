@@ -78,23 +78,25 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
             Wrap(
               spacing: 8,
               children: [
-                OutlinedButton(
-                  onPressed: () => act(() async {
-                    if (await InstallmentReminders.requestPermission()) {
-                      await repo.enableInstallmentNotifications(true);
-                    } else {
-                      throw const FormatException(
-                        'لم يُمنح إذن الإشعارات. راجع إعدادات الجهاز.',
-                      );
-                    }
-                  }),
-                  child: const Text('تفعيل تذكيرات الجهاز'),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      act(() => repo.enableInstallmentNotifications(false)),
-                  child: const Text('إيقاف تذكيرات الجهاز'),
-                ),
+                if (repo.canEdit)
+                  OutlinedButton(
+                    onPressed: () => act(() async {
+                      if (await InstallmentReminders.requestPermission()) {
+                        await repo.enableInstallmentNotifications(true);
+                      } else {
+                        throw const FormatException(
+                          'لم يُمنح إذن الإشعارات. راجع إعدادات الجهاز.',
+                        );
+                      }
+                    }),
+                    child: const Text('تفعيل تذكيرات الجهاز'),
+                  ),
+                if (repo.canEdit)
+                  TextButton(
+                    onPressed: () =>
+                        act(() => repo.enableInstallmentNotifications(false)),
+                    child: const Text('إيقاف تذكيرات الجهاز'),
+                  ),
               ],
             ),
             const Text(
@@ -197,12 +199,13 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
             Wrap(
               spacing: 8,
               children: [
-                FilledButton(
-                  onPressed: () => act(() async {
-                    await expenseDialog(context, repo);
-                  }),
-                  child: const Text('إضافة مصروف مكتب'),
-                ),
+                if (repo.canEdit)
+                  FilledButton(
+                    onPressed: () => act(() async {
+                      await expenseDialog(context, repo);
+                    }),
+                    child: const Text('إضافة مصروف مكتب'),
+                  ),
                 OutlinedButton(
                   onPressed: () => context.push('/finance/legacy').then((_) {
                     refresh();
@@ -254,9 +257,9 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
                       value: 'history',
                       child: Text('سجل التغييرات'),
                     ),
-                    if (e.voidedAt == null)
+                    if (repo.canEdit && e.voidedAt == null)
                       const PopupMenuItem(value: 'edit', child: Text('تصحيح')),
-                    if (e.voidedAt == null)
+                    if (repo.canEdit && e.voidedAt == null)
                       const PopupMenuItem(
                         value: 'void',
                         child: Text('إلغاء المصروف'),

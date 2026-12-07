@@ -293,7 +293,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
             ),
         ], 'لا توجد قضايا متاحة لهذا الموكل.'),
       ),
-      if (_repo.canEdit)
+      if (_repo.canReadFinance)
         (
           'التقارير',
           _list([
@@ -362,8 +362,8 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
       (
         'المستندات',
         _list([
-          if (data.fullAccess && _repo.canEdit) ...[
-            ListTile(
+          if (data.fullAccess && _repo.canReadFinance) ...[
+            if (_repo.canEdit) ListTile(
               title: const Text('إنشاء مستند من قالب Word'),
               leading: const Icon(Icons.note_add_outlined),
               onTap: () =>
@@ -439,7 +439,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                 onPressed: () => _edit(client),
                 icon: const Icon(Icons.edit_outlined),
               ),
-            if (_repo.isOwner)
+            if (_repo.isOwner && _repo.canEdit)
               IconButton(
                 tooltip: client.isArchived ? 'استعادة الموكل' : 'أرشفة الموكل',
                 onPressed: () => _archive(client),

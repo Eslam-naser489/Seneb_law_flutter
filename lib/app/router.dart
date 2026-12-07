@@ -16,6 +16,8 @@ import '../features/search/presentation/global_search_screen.dart';
 import '../features/sessions/presentation/screens/add_session_screen.dart';
 import '../features/shared/presentation/workspace_load.dart';
 import '../features/splash/presentation/splash_screen.dart';
+import '../features/subscription/subscription_controller.dart';
+import '../features/subscription/subscription_ui.dart';
 import '../features/treasury/presentation/screens/treasury_screen.dart';
 import '../features/finance/presentation/client_account_screen.dart';
 import '../features/finance/presentation/finance_dashboard_screen.dart';
@@ -27,9 +29,11 @@ import '../features/templates/presentation/word_screens.dart';
 GoRouter createAppRouter({
   ScopedAppRepository? workspace,
   VoidCallback? onLock,
+  SubscriptionController? subscription,
 }) => GoRouter(
   initialLocation: workspace == null ? '/' : '/dashboard',
   overridePlatformDefaultLocation: true,
+  refreshListenable: subscription,
   redirect: (_, state) {
     if (workspace == null) return null;
     final path = state.uri.path;
@@ -82,6 +86,11 @@ GoRouter createAppRouter({
         },
       ),
     if (workspace != null) ...[
+      if (subscription != null)
+        GoRoute(
+          path: '/subscription',
+          builder: (_, _) => SubscriptionScreen(controller: subscription),
+        ),
       GoRoute(path:'/templates',builder:(_,s)=>WordLibraryScreen(clientId:s.uri.queryParameters['client'],caseId:s.uri.queryParameters['case'])),
       GoRoute(path:'/client/:id/word-documents',builder:(_,s)=>WordHistoryScreen(clientId:s.pathParameters['id']!,caseId:s.uri.queryParameters['case'])),
       GoRoute(

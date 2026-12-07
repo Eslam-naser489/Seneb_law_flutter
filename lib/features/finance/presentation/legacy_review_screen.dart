@@ -180,7 +180,7 @@ class _LegacyReviewScreenState extends State<LegacyReviewScreen> {
                             ? 'مصروف مكتب'
                             : 'حساب موكل'}\n${item.classification!.reason}',
                       )
-                    else
+                    else if (repo.canEdit)
                       Wrap(
                         spacing: 8,
                         children: [

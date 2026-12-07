@@ -290,7 +290,7 @@ class _TeamScreenState extends State<TeamScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('فريق المكتب')),
-    floatingActionButton: FloatingActionButton.extended(
+    floatingActionButton: !_repo.canEdit ? null : FloatingActionButton.extended(
       onPressed: _edit,
       icon: const Icon(Icons.person_add),
       label: const Text('إضافة عضو'),
@@ -320,7 +320,7 @@ class _TeamScreenState extends State<TeamScreen> {
                 onTap: () => context.push(
                   '/team/${Uri.encodeComponent(profile.person.id)}/workload',
                 ),
-                trailing: PopupMenuButton<String>(
+                trailing: !_repo.canEdit ? null : PopupMenuButton<String>(
                   onSelected: (action) {
                     if (action == 'edit') _edit(profile);
                     if (action == 'pin') _reset(profile);

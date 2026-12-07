@@ -2,6 +2,9 @@ import 'dart:io';
 import 'features/backup/presentation/vault_unlock.dart';
 import 'features/splash/presentation/splash_screen.dart';
 import 'core/storage/office_cipher.dart';
+import 'features/subscription/subscription_controller.dart';
+import 'features/subscription/subscription_service.dart';
+import 'features/subscription/subscription_ui.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -86,11 +89,13 @@ Future<void> main() async {
             }
             final access = OfficeAccess(repository);
             InstallmentReminders(db).start();
+            final subscriptions = SubscriptionService(directory: root, cipher: cipher);
             runApp(
               OfficeGate(
                 access: access,
                 workspace: (scoped) =>
-                    SenebLawApp(repository: scoped, onLock: access.lock),
+                    SenebLawApp(key: ObjectKey(scoped.session), repository: scoped,
+                      subscriptions: subscriptions, onLock: access.lock),
               ),
             );
           },
@@ -139,7 +144,8 @@ class SenebLawApp extends StatefulWidget {
   final AppRepository repository;
   final VoidCallback? onLock;
 
-  const SenebLawApp({super.key, required this.repository, this.onLock});
+  final SubscriptionService? subscriptions;
+  const SenebLawApp({super.key, required this.repository, this.onLock, this.subscriptions});
 
   @override
   State<SenebLawApp> createState() => _SenebLawAppState();
@@ -150,7 +156,18 @@ class _SenebLawAppState extends State<SenebLawApp> {
       widget.repository is ScopedAppRepository
       ? widget.repository as ScopedAppRepository
       : null;
+  late final _subscription = widget.subscriptions?.enabled == true && _workspace != null
+      ? SubscriptionController(service: widget.subscriptions!, staffId: _workspace.staff.id)
+      : null;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription?.start();
+  }
+
   late final _router = createAppRouter(
+    subscription: _subscription,
     workspace: _workspace,
     onLock: widget.onLock,
   );
@@ -158,6 +175,7 @@ class _SenebLawAppState extends State<SenebLawApp> {
   @override
   void dispose() {
     _router.dispose();
+    _subscription?.dispose();
     super.dispose();
   }
 
@@ -213,8 +231,16 @@ class _SenebLawAppState extends State<SenebLawApp> {
                       }
                     },
                   },
-                  child: Focus(autofocus: true, child: child!),
-                ),
+                    child: Focus(autofocus: true, child: _subscription == null ? child! :
+                      Column(children: [
+                        SubscriptionBanner(controller: _subscription, onOpen: () {
+                          if (_router.routeInformationProvider.value.uri.path != '/subscription') {
+                            _router.push('/subscription');
+                          }
+                        }),
+                        Expanded(child: child!),
+                      ])),
+                  ),
 
           debugShowCheckedModeBanner: false,
         ),

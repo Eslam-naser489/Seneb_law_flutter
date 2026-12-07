@@ -2,7 +2,7 @@ part of 'app_repository.dart';
 
 extension WordWorkspace on ScopedAppRepository {
   Future<List<WordTemplate>> wordTemplates() => _read(() async {
-    if (!canEdit) _deny();
+    if (!canReadFinance) _deny();
     return (_db.select(_db.wordTemplates)..orderBy([
           (t) => OrderingTerm.asc(t.name),
           (t) => OrderingTerm.desc(t.version),
@@ -11,7 +11,7 @@ extension WordWorkspace on ScopedAppRepository {
   });
 
   Future<WordTemplate> _wordTemplate(String id) async {
-    if (!canEdit) _deny();
+    if (!canReadFinance) _deny();
     final t = await (_db.select(
       _db.wordTemplates,
     )..where((t) => t.id.equals(id))).getSingle();
@@ -208,7 +208,7 @@ extension WordWorkspace on ScopedAppRepository {
   });
 
   Future<WordDocument> _wordDocument(String id) async {
-    if (!canEdit) _deny();
+    if (!canReadFinance) _deny();
     final doc = await (_db.select(
       _db.wordDocuments,
     )..where((t) => t.id.equals(id))).getSingle();
@@ -224,7 +224,7 @@ extension WordWorkspace on ScopedAppRepository {
       _read(() => _wordDocument(id));
   Future<List<WordDocument>> wordDocuments(String clientId, {String? caseId}) =>
       _read(() async {
-        if (!canEdit) _deny();
+        if (!canReadFinance) _deny();
         await _needClient(clientId);
         if (caseId != null && (await _case(caseId)).clientId != clientId) {
           _deny();
@@ -282,7 +282,7 @@ extension WordWorkspace on ScopedAppRepository {
       );
     });
     return attempt;
-  });
+  }, backup: true);
   Future<void> authorizeWordHandoff(String id) => _read(() async {
     final a = await (_db.select(
       _db.wordShareAttempts,
@@ -319,5 +319,5 @@ extension WordWorkspace on ScopedAppRepository {
         reason: 'نتيجة فتح أو حفظ أو مشاركة؛ ليست إثبات تسليم',
       );
     });
-  });
+  }, backup: true);
 }

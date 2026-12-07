@@ -62,7 +62,7 @@ class _WordLibraryState extends State<WordLibraryScreen> {
     appBar: AppBar(
       title: const Text('قوالب Word'),
       actions: [
-        if (repo.isOwner)
+        if (repo.isOwner && repo.canEdit)
           IconButton(
             tooltip: 'رفع قالب Word',
             onPressed: busy ? null : import,

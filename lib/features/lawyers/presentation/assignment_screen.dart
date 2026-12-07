@@ -180,7 +180,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         return ListView(
           padding: const EdgeInsets.all(12),
           children: [
-            if (_repo.isOwner)
+            if (_repo.isOwner && _repo.canEdit)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.icon(
@@ -228,7 +228,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
           if (row.reason != null) row.reason!,
         ].join(' · '),
       ),
-      trailing: row.endedAt == null && _repo.isOwner
+      trailing: row.endedAt == null && _repo.isOwner && _repo.canEdit
           ? IconButton(
               tooltip: 'إنهاء الإسناد',
               icon: const Icon(Icons.person_remove_outlined),

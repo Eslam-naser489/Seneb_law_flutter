@@ -10,10 +10,12 @@ class ScopedAppRepository extends AppRepository {
   OfficeLawyerEntity get staff => session.person;
   bool get isOwner => session.role == OfficeRole.owner;
   bool get canEdit =>
-      isOwner ||
-      session.role == OfficeRole.partner ||
+      !SubscriptionGuard.readOnly &&
+      (isOwner ||
+          session.role == OfficeRole.partner ||
+          session.role == OfficeRole.lawyer);
+  bool get canReadFinance => isOwner || session.role == OfficeRole.partner ||
       session.role == OfficeRole.lawyer;
-  bool get canReadFinance => canEdit;
 
   Future<T> _read<T>(Future<T> Function() operation) async {
     await _access._validate(session);
@@ -22,10 +24,13 @@ class ScopedAppRepository extends AppRepository {
     return result;
   }
 
-  Future<T> _write<T>(Future<T> Function() operation, {bool owner = false}) =>
+  Future<T> _write<T>(Future<T> Function() operation, {bool owner = false, bool backup = false}) =>
       _access._base._writes.run(() async {
         await _access._validate(session);
-        if (owner ? !isOwner : !canEdit) _deny();
+        if (!backup && SubscriptionGuard.readOnly) {
+          throw const OfficeFailure(SubscriptionGuard.message);
+        }
+        if (owner ? !isOwner : !canReadFinance) _deny();
         return runZoned(operation, zoneValues: {auditActorKey: staff.id});
       });
 
@@ -100,7 +105,7 @@ class ScopedAppRepository extends AppRepository {
 
   @override
   Future<BackupResult> createBackup(Directory destinationRoot) =>
-      _write(() => super.createBackup(destinationRoot), owner: true);
+      _write(() => super.createBackup(destinationRoot), owner: true, backup: true);
 
   Future<File> exportVault(Directory destination) => _write(() async {
     final root = await _resolveStorageRoot();
@@ -112,14 +117,14 @@ class ScopedAppRepository extends AppRepository {
       root,
       destination,
     );
-  }, owner: true);
+  }, owner: true, backup: true);
 
   Future<Directory> verifyVault(File file, Directory output) =>
       _write(() async {
         final cipher = _db.officeCipher;
         if (cipher == null) throw StateError('قاعدة غير مشفرة');
         return cipher.restore(file, output);
-      }, owner: true);
+      }, owner: true, backup: true);
 
   Future<Directory> restoreBackupIsolated(
     Directory backup,
@@ -130,6 +135,7 @@ class ScopedAppRepository extends AppRepository {
       destination: destination,
     ),
     owner: true,
+    backup: true,
   );
 
   @override

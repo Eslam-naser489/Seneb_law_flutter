@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>إدارة اشتراكات سينب</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3f4;color:#193540;font:1rem/1.6 Tahoma,Arial,sans-serif}header{background:#133744;color:white;padding:1.25rem max(5vw,1rem)}main{max-width:1050px;margin:2rem auto;padding:0 1rem}section{background:white;border:1px solid #cedbdd;border-radius:.75rem;padding:1.4rem;margin:1rem 0;overflow:auto}h1,h2{margin:.2rem 0 1rem}label{display:grid;gap:.3rem}input,select,button{font:inherit;padding:.55rem .8rem;border:1px solid #a7b7be;border-radius:.35rem}button{background:#185b62;color:white;cursor:pointer}button:disabled{opacity:.55}form{display:flex;align-items:end;flex-wrap:wrap;gap:.9rem}table{width:100%;border-collapse:collapse}td,th{padding:.55rem;text-align:start;border-bottom:1px solid #dbe4e7}output{display:block;font-weight:bold}button.danger{background:#833d3d}
+header{background:#112947;border-bottom:3px solid #b79557}body{background:#f2f5f8;color:#152c43}main{max-width:1080px}section{border-color:#d6dfe7;border-radius:16px;box-shadow:0 6px 24px #1329410a}#login{max-width:34rem;margin:2rem auto;padding:clamp(1.2rem,4vw,2.5rem)}#login form{align-items:stretch;flex-direction:column}#verify{margin-top:1.4rem;padding-top:1rem;border-top:1px solid #d6dfe7}#otp{direction:ltr;text-align:center;letter-spacing:.25em;font-size:1.3rem}#notice:not(:empty){padding:1rem;border-inline-start:4px solid #377b78;background:#e5f1ef}input,select,button{min-height:44px;border-radius:8px}input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #4888a6;outline-offset:2px}th{background:#f0f5f8}td{font-variant-numeric:tabular-nums}h3{margin-top:2rem}button{font-weight:bold}
+</style>
+<header><strong>سينب لو</strong> / إدارة الاشتراكات</header><main><h1>لوحة الاشتراكات</h1>
+<output id="notice" role="status"></output>
+<section id="login"><h2>دخول المسؤول</h2><form id="send"><label>إيميل المسؤول<input id="adminEmail" dir="ltr" type="email" required></label><button>إرسال كود الدخول</button></form>
+<form id="verify" hidden><label>كود الدخول من البريد<input id="otp" autocomplete="one-time-code" maxlength="8" dir="ltr" inputmode="numeric" pattern="[0-9]{6,8}" required></label><button>تأكيد الكود ودخول اللوحة</button></form></section>
+<div id="consolePanel" hidden><button id="logout">خروج</button><section><h2>إرسال كود تفعيل</h2>
+<form id="issue"><label>إيميل المشترك<input name="email" type="email" dir="ltr" required></label><label>الاسم<input name="name"></label>
+<label>الباقة<select name="plan"><option value="monthly">شهر · ٣٠٠ ج</option><option value="half">٦ شهور · ١٥٠٠ ج</option><option value="year">سنة · ٣٠٠٠ ج</option><option value="free">منحة مجانية</option></select></label>
+<label id="daysLabel" hidden>أيام المنحة<input name="days" type="number" min="1" max="3650" value="30"></label><label>طريقة الدفع<select name="method"><option value="instapay">إنستا باي</option><option value="vodafone_cash">فودافون كاش</option></select></label>
+<label>ملاحظة<input name="note"></label><button>إصدار وإرسال الكود</button></form></section>
+<section><h2>متابعة المشتركين</h2><form id="search"><label>بحث بالإيميل<input id="query" type="email" dir="ltr"></label><button>عرض السجل</button><button type="button" class="danger" id="revoke">إلغاء اشتراك الإيميل</button></form><div id="records"></div></section></div></main>
+<style>[hidden]{display:none!important}</style><script src="config.js"></script><script src="admin.js"></script></html>

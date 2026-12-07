@@ -291,7 +291,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             ),
                             const SizedBox(width: 8),
                           ],
-                          if (widget.workspace?.canEdit ?? false) ...[
+                          if (widget.workspace?.canReadFinance ?? false) ...[
                             _buildQuickActionButton(
                               icon: Icons.description_outlined,
                               label: 'قوالب Word',
