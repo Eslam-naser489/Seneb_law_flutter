@@ -10,6 +10,24 @@ const cors = {
 function reply(status: number, data: unknown) {
   return Response.json(data, { status, headers: cors });
 }
+function mailError(status: number, name: string, message: string) {
+  if (status === 403 && /only send testing emails/i.test(message)) {
+    return "المرسل التجريبي يسمح بالإرسال إلى إيميل حساب Resend فقط. للإرسال إلى المشتركين، وثّق نطاقك في Resend وحدّث MAIL_FROM بعنوان من النطاق.";
+  }
+  if (/domain is not verified|domain.*not verified|verify a domain/i.test(message)) {
+    return "وثّق نطاق عنوان الإرسال في Resend، ثم حدّث MAIL_FROM بعنوان من النطاق الموثّق.";
+  }
+  if (/invalid.*from|from.*invalid/i.test(message)) {
+    return "راجع صيغة عنوان المرسل في MAIL_FROM.";
+  }
+  if (status === 401 || /api_key|invalid_permission/.test(name) || /api key is invalid/i.test(message)) {
+    return "راجع RESEND_API_KEY في أسرار الدالة وتأكد أن المفتاح نشط وله صلاحية الإرسال من هذا العنوان.";
+  }
+  if (status === 429 || /quota|rate_limit/.test(name)) {
+    return "وصل حساب Resend إلى حد الإرسال. راجع حصة البريد وموعد تجددها قبل إعادة الإصدار.";
+  }
+  return `رفض Resend إرسال كود الاشتراك (HTTP ${status}). راجع آخر طلب POST /emails في سجلات Resend لمعرفة السبب.`;
+}
 async function db(path: string, body?: unknown) {
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
   const response = await fetch(url + "/rest/v1/" + path, {
@@ -64,7 +82,11 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ from: env("MAIL_FROM"), to: [email], subject: "كود تفعيل اشتراك سينب",
         text: "افتح شاشة الاشتراك بنفس الإيميل وأدخل الكود خلال ٤٨ ساعة\n" + code }),
     });
-    return sent.ok ? reply(200, {}) : reply(502, { message: "تعذر إرسال البريد. أعد إصدار الكود." });
+    if (sent.ok) return reply(200, {});
+    const error = await sent.json().catch(() => null);
+    const name = typeof error?.name === "string" ? error.name : "";
+    const message = typeof error?.message === "string" ? error.message : "";
+    return reply(502, { message: mailError(sent.status, name, message) });
   } catch {
     return reply(500, { message: "تعذر تأكيد العملية. حدّث السجل قبل إعادة المحاولة." });
   }
