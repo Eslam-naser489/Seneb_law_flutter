@@ -134,7 +134,156 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               constraints: const BoxConstraints(maxWidth: 640),
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 40),
-                children: [const SubscriptionPlans()],
+                children: [
+                  Card(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
+                      leading: const Icon(Icons.verified_user_outlined),
+                      title: const Text('حالة الاشتراك'),
+                      subtitle: Text(_statusText(c)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            c.email == null
+                                ? 'تأكيد البريد الإلكتروني'
+                                : 'تفعيل باقة الاشتراك',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                          const SizedBox(height: 16),
+                          if (c.email != null)
+                            Text('الإيميل المؤكد: ${c.email}')
+                          else ...[
+                            TextField(
+                              controller: _email,
+                              textDirection: TextDirection.ltr,
+                              enabled: !c.busy,
+                              onChanged: (_) => setState(() {
+                                _sent = false;
+                                _error = null;
+                                _code.clear();
+                              }),
+                              keyboardType: TextInputType.emailAddress,
+                              decoration: const InputDecoration(
+                                labelText: 'الإيميل',
+                                hintText: 'name@example.com',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: c.busy
+                                  ? null
+                                  : () async {
+                                      final err = await c.sendCode(_email.text);
+                                      if (mounted) {
+                                        setState(() {
+                                          _error = err;
+                                          _sent = err == null;
+                                        });
+                                      }
+                                    },
+                              child: Text(
+                                _sent
+                                    ? 'إعادة إرسال كود الدخول'
+                                    : 'إرسال كود الدخول',
+                              ),
+                            ),
+                            if (_sent) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                'افتح آخر رسالة على ${_email.text.trim()} وانسخ الأرقام هنا.',
+                              ),
+                              TextField(
+                                controller: _code,
+                                autofillHints: const [
+                                  AutofillHints.oneTimeCode,
+                                ],
+                                textDirection: TextDirection.ltr,
+                                maxLength: 8,
+                                keyboardType: TextInputType.number,
+                                decoration: const InputDecoration(
+                                  labelText: 'كود الدخول · ٦ إلى ٨ أرقام',
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              FilledButton(
+                                onPressed: c.busy
+                                    ? null
+                                    : () async {
+                                        final err = await c.verify(
+                                          _email.text,
+                                          _code.text,
+                                        );
+                                        if (mounted) {
+                                          setState(() => _error = err);
+                                        }
+                                      },
+                                child: const Text('تأكيد'),
+                              ),
+                            ],
+                            if (_error != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  _error!,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                          ],
+                          if (c.email != null) ...[
+                            TextField(
+                              controller: _activation,
+                              textDirection: TextDirection.ltr,
+                              decoration: const InputDecoration(
+                                labelText: 'كود تفعيل الاشتراك',
+                                helperText:
+                                    '٣٢ حرفًا ورقمًا من رسالة «كود تفعيل اشتراك سينب»',
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: c.busy
+                                  ? null
+                                  : () async {
+                                      final message = await c.activate(
+                                        _activation.text,
+                                      );
+                                      if (!mounted) return;
+                                      setState(
+                                        () => _activationFeedback = message,
+                                      );
+                                    },
+                              child: const Text('تفعيل الاشتراك'),
+                            ),
+                            if (_activationFeedback != null)
+                              Text(_activationFeedback!),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: c.busy ? null : () => c.refresh(),
+                              child: Text(
+                                c.busy ? 'جاري الفحص...' : 'تحديث الحالة',
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const SubscriptionPlans(),
+                ],
               ),
             ),
           ),
