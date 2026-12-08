@@ -6,6 +6,24 @@ class AppTheme {
   static const Color primaryBlue = Color(0xFF2E49A0);
   static const Color primaryGold = Color(0xFFD2A645);
 
+  static final ThemeData darkTheme = ThemeData(
+    useMaterial3: true,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppColors.primaryNavy,
+      brightness: Brightness.dark,
+      primary: const Color(0xFFAEC6FF),
+      secondary: AppColors.lightGold,
+      surface: const Color(0xFF141B28),
+    ),
+    appBarTheme: const AppBarTheme(centerTitle: true),
+    inputDecorationTheme: const InputDecorationTheme(
+      errorMaxLines: 4,
+      filled: true,
+      fillColor: Color(0xFF232D3E),
+      border: OutlineInputBorder(),
+    ),
+  );
+
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,

@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -165,7 +166,9 @@ class _TeamScreenState extends State<TeamScreen> {
             ),
           ),
           validate: () {
-            if (name.text.trim().isEmpty) return 'أدخل الاسم.';
+            if (name.text.trim().isEmpty) {
+              return context.bilingual('أدخل الاسم.', 'Enter a name.');
+            }
             if (person == null && !PinHasher.valid(pin.text)) {
               return 'أدخل رقمًا سريًا من ٦ إلى ١٢ رقمًا.';
             }
@@ -236,7 +239,9 @@ class _TeamScreenState extends State<TeamScreen> {
                 PinHasher.normalize(confirm.text)) {
               return 'الرقمان غير متطابقين.';
             }
-            if (reason.text.trim().isEmpty) return 'اكتب السبب.';
+            if (reason.text.trim().isEmpty) {
+              return context.bilingual('اكتب السبب.', 'Enter a reason.');
+            }
             return null;
           },
           onSave: () async {

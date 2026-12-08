@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -215,7 +216,14 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
         _message('تعذر فتح الملف.');
       }
     } catch (_) {
-      if (mounted) _message('الملف غير متاح أو خارج نطاق صلاحياتك.');
+      if (mounted) {
+        _message(
+          context.bilingual(
+            'الملف غير متاح أو خارج نطاق صلاحياتك.',
+            'The file is unavailable or you do not have access.',
+          ),
+        );
+      }
     }
   }
 

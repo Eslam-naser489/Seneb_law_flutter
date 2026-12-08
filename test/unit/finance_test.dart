@@ -224,7 +224,7 @@ void main() {
       );
       final events = await repo.financialHistory('LEDGER', id);
       expect(events.every((e) => e.actorId == ownerId), isTrue);
-      expect(events.last.beforeJson, isNotNull);
+      expect(events.first.beforeJson, isNotNull);
     },
   );
 

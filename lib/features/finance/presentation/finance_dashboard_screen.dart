@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -79,16 +80,25 @@ class _FinanceDashboardScreenState extends State<FinanceDashboardScreen> {
               spacing: 8,
               children: [
                 OutlinedButton(
-                  onPressed: () => act(() async {
-                    if (await InstallmentReminders.requestPermission()) {
-                      await repo.enableInstallmentNotifications(true);
-                    } else {
-                      throw const FormatException(
-                        'لم يُمنح إذن الإشعارات. راجع إعدادات الجهاز.',
-                      );
-                    }
-                  }),
-                  child: const Text('تفعيل تذكيرات الجهاز'),
+                      onPressed: () {
+                        final deniedMessage = context.bilingual(
+                          'لم يُمنح إذن الإشعارات. راجع إعدادات الجهاز.',
+                          'Notification permission was denied. Check your device settings.',
+                        );
+                        act(() async {
+                          if (await InstallmentReminders.requestPermission()) {
+                            await repo.enableInstallmentNotifications(true);
+                          } else {
+                            throw FormatException(deniedMessage);
+                          }
+                        });
+                      },
+                      child: Text(
+                        context.bilingual(
+                          'تفعيل تذكيرات الجهاز',
+                          'Enable device reminders',
+                        ),
+                      ),
                 ),
                 TextButton(
                   onPressed: () =>

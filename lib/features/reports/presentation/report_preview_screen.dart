@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -269,13 +270,21 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                           FilledButton(
                             onPressed: busy || !reviewed
                                 ? null
-                                : () => run(() async {
-                                    await ensureStored();
-                                    if (mounted) {
-                                      message('حُفظت نسخة ثابتة من التقرير.');
-                                    }
-                                  }),
-                            child: const Text('حفظ التقرير'),
+                                : () {
+                                    final savedMessage = context.bilingual(
+                                      'حُفظت نسخة ثابتة من التقرير.',
+                                      'A copy of the report was saved.',
+                                    );
+                                    run(() async {
+                                      await ensureStored();
+                                      if (mounted) {
+                                        message(savedMessage);
+                                      }
+                                    });
+                                  },
+                            child: Text(
+                              context.bilingual('حفظ التقرير', 'Save report'),
+                            ),
                           ),
                           FilledButton.icon(
                             onPressed: busy || !reviewed

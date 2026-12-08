@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -105,8 +106,13 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen> {
                                 } catch (_) {
                                   if (ctx.mounted) {
                                     ScaffoldMessenger.of(ctx).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('تعذر تسجيل التأكيد.'),
+                                      SnackBar(
+                                        content: Text(
+                                          ctx.bilingual(
+                                            'تعذر تسجيل التأكيد.',
+                                            'Could not record confirmation.',
+                                          ),
+                                        ),
                                       ),
                                     );
                                   }

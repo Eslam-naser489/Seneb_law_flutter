@@ -1,3 +1,4 @@
+import 'settings/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -55,6 +56,7 @@ GoRouter createAppRouter({
       path: '/dashboard',
       builder: (_, _) => DashboardScreen(workspace: workspace, onLock: onLock),
     ),
+    GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
     GoRoute(path: '/backup', builder: (_, _) => const BackupScreen()),
     GoRoute(path: '/clients', builder: (_, _) => const ClientsScreen()),
     GoRoute(path: '/add-client', builder: (_, _) => const AddClientScreen()),

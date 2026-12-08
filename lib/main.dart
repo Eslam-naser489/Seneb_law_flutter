@@ -1,3 +1,4 @@
+import 'app/settings/appearance_settings.dart';
 import 'dart:io';
 import 'features/backup/presentation/vault_unlock.dart';
 import 'features/splash/presentation/splash_screen.dart';
@@ -55,6 +56,11 @@ Future<void> main() async {
         rethrow;
       }
     }
+    final settings = AppearanceSettings(
+      file: File(p.join(root.path, 'appearance.json')),
+    );
+    await settings.load();
+    AppearanceSettings.current = settings;
     final recovered = Directory(p.join(root.path, 'recovered-office'));
     if (await recovered.exists()) root = recovered;
     final file = File(p.join(root.path, 'seneb_law_db.sqlite'));
@@ -182,41 +188,39 @@ class _SenebLawAppState extends State<SenebLawApp> {
           BlocProvider(create: (context) => TreasuryCubit(repository)),
         ],
 
-        child: MaterialApp.router(
-          locale: const Locale('ar'),
+        child: ListenableBuilder(
+          listenable: AppearanceSettings.current,
+          builder: (context, _) => MaterialApp.router(
+            locale: AppearanceSettings.current.locale,
+            localizationsDelegates: AppearanceSettings.delegates,
+            supportedLocales: AppearanceSettings.locales,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: AppearanceSettings.current.themeMode,
+            onGenerateTitle: (context) =>
+                AppLocalizations.of(context)!.appTitle,
 
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+            theme: AppTheme.lightTheme,
 
-          supportedLocales: const [Locale('ar'), Locale('en')],
-
-          onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
-
-          theme: AppTheme.lightTheme,
-
-          routerConfig: _router,
-          builder: _workspace == null
-              ? null
-              : (context, child) => CallbackShortcuts(
-                  bindings: {
-                    const SingleActivator(
-                      LogicalKeyboardKey.keyK,
-                      control: true,
-                    ): () {
-                      if (_router.routeInformationProvider.value.uri.path !=
-                          '/search') {
-                        _router.push('/search');
-                      }
+            routerConfig: _router,
+            builder: _workspace == null
+                ? null
+                : (context, child) => CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(
+                        LogicalKeyboardKey.keyK,
+                        control: true,
+                      ): () {
+                        if (_router.routeInformationProvider.value.uri.path !=
+                            '/search') {
+                          _router.push('/search');
+                        }
+                      },
                     },
-                  },
-                  child: Focus(autofocus: true, child: child!),
-                ),
+                    child: Focus(autofocus: true, child: child!),
+                  ),
 
-          debugShowCheckedModeBanner: false,
+            debugShowCheckedModeBanner: false,
+          ),
         ),
       ),
     );

@@ -1042,7 +1042,10 @@ extension FinanceWorkspace on ScopedAppRepository {
               ..where(
                 (t) => t.entityType.equals(entityType) & t.entityId.equals(id),
               )
-              ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+              ..orderBy([
+                (t) => OrderingTerm.desc(t.createdAt),
+                (t) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+              ]))
             .get();
       });
 }

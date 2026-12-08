@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -322,22 +323,27 @@ class _ReportBrandingScreenState extends State<ReportBrandingScreen> {
             OutlinedButton(
               onPressed: busy
                   ? null
-                  : () => run(() async {
-                      final chosen = await FilePicker.pickFiles(
-                        type: FileType.custom,
-                        allowedExtensions: ['png', 'jpg', 'jpeg'],
+                  : () {
+                      final sizeError = context.bilingual(
+                        'اختر صورة لا تزيد على ١ ميجابايت.',
+                        'Choose an image no larger than 1 MB.',
                       );
-                      if (chosen.isEmpty) return;
-                      final bytes = await chosen.single.readAsBytes();
-                      if (bytes.length > 1000000) {
-                        throw const FormatException(
-                          'اختر صورة لا تزيد على ١ ميجابايت.',
+                      run(() async {
+                        final chosen = await FilePicker.pickFiles(
+                          type: FileType.custom,
+                          allowedExtensions: ['png', 'jpg', 'jpeg'],
                         );
-                      }
-                      await validateReportLogo(bytes);
-                      setState(() => logo = bytes);
-                    }),
-              child: const Text('اختيار الشعار'),
+                        if (chosen.isEmpty) return;
+                        final bytes = await chosen.single.readAsBytes();
+                        if (bytes.length > 1000000) {
+                          throw FormatException(sizeError);
+                        }
+                        await validateReportLogo(bytes);
+                        if (!mounted) return;
+                        setState(() => logo = bytes);
+                      });
+                    },
+              child: Text(context.bilingual('اختيار الشعار', 'Choose logo')),
             ),
             TextButton(
               onPressed: busy ? null : () => setState(() => logo = null),
