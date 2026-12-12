@@ -1,9 +1,10 @@
+import 'package:seneb_law/core/validation/input_rules.dart';
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import '../../../app/settings/appearance_settings.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/database/app_repository.dart';
@@ -16,10 +17,12 @@ class OfficeGate extends StatefulWidget {
     required this.access,
     required this.workspace,
     this.idleTimeout = const Duration(minutes: 5),
+    this.onLocked,
   });
   final OfficeAccess access;
   final Widget Function(ScopedAppRepository) workspace;
   final Duration idleTimeout;
+  final VoidCallback? onLocked;
 
   @override
   State<OfficeGate> createState() => _OfficeGateState();
@@ -42,6 +45,10 @@ class _OfficeGateState extends State<OfficeGate> with WidgetsBindingObserver {
 
   void _changeSession() {
     final session = widget.access.session;
+    if (session == null && _current != null && widget.onLocked != null) {
+      widget.onLocked!();
+      return;
+    }
     if (!identical(_current, session)) {
       setState(() {
         _current = session;
@@ -54,6 +61,7 @@ class _OfficeGateState extends State<OfficeGate> with WidgetsBindingObserver {
   }
 
   void _activity() {
+    if (widget.onLocked != null) return;
     _lastActivity = DateTime.now();
     _idle?.cancel();
     if (_current != null) _idle = Timer(widget.idleTimeout, widget.access.lock);
@@ -66,6 +74,7 @@ class _OfficeGateState extends State<OfficeGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (widget.onLocked != null) return;
     if ((!Platform.isAndroid && state == AppLifecycleState.hidden) ||
         state == AppLifecycleState.detached ||
         (state == AppLifecycleState.resumed &&
@@ -97,26 +106,34 @@ class _OfficeGateState extends State<OfficeGate> with WidgetsBindingObserver {
           : MaterialApp(
               key: ObjectKey(_current),
               debugShowCheckedModeBanner: false,
-              locale: const Locale('ar'),
-              supportedLocales: const [Locale('ar')],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              locale: AppearanceSettings.current.locale,
+              supportedLocales: AppearanceSettings.locales,
+              localizationsDelegates: AppearanceSettings.delegates,
               theme: AppTheme.lightTheme,
-              home: _UnlockScreen(access: widget.access, temporary: _current),
+              darkTheme: AppTheme.darkTheme,
+              themeMode: AppearanceSettings.current.themeMode,
+              home: StaffLinkScreen(access: widget.access, temporary: _current),
             ),
     );
   }
 }
 
-class _UnlockScreen extends StatefulWidget {
-  const _UnlockScreen({required this.access, this.temporary});
+class StaffLinkScreen extends StatefulWidget {
+  const StaffLinkScreen({
+    super.key,
+    required this.access,
+    this.temporary,
+    this.linking = false,
+  });
+  final bool linking;
   final OfficeAccess access;
   final StaffSession? temporary;
 
   @override
-  State<_UnlockScreen> createState() => _UnlockScreenState();
+  State<StaffLinkScreen> createState() => _UnlockScreenState();
 }
 
-class _UnlockScreenState extends State<_UnlockScreen> {
+class _UnlockScreenState extends State<StaffLinkScreen> {
   final _name = TextEditingController();
   final _pin = TextEditingController();
   final _confirm = TextEditingController();
@@ -189,37 +206,60 @@ class _UnlockScreenState extends State<_UnlockScreen> {
     final creatingPin = setup || temporary != null;
     final choices = profiles.where((p) => setup || p.hasPin).toList();
     return Form(
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       key: _form,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             setup
-                ? 'إعداد مالك المكتب'
+                ? context.bilingual('إعداد مالك المكتب', 'Set up office owner')
                 : temporary != null
-                ? 'تغيير الرقم السري المؤقت'
-                : 'فتح البرنامج',
+                ? context.bilingual(
+                    'تغيير الرقم السري المؤقت',
+                    'Change temporary PIN',
+                  )
+                : widget.linking
+                ? context.bilingual(
+                    'ربط حسابك بملفك في المكتب',
+                    'Link your staff profile',
+                  )
+                : context.bilingual('فتح البرنامج', 'Unlock app'),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 16),
           if (setup)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                'اختر حسابك القديم للحفاظ على إسناداته، أو أنشئ حسابًا جديدًا باسمك.',
+                context.bilingual(
+                  'اختر حسابك القديم للحفاظ على إسناداته، أو أنشئ حسابًا جديدًا باسمك.',
+                  'Choose your existing account to keep its assignments, or create a new one.',
+                ),
               ),
             ),
           if (temporary == null && choices.isNotEmpty)
             DropdownButtonFormField<String>(
               initialValue: _personId,
+              validator: (id) => !setup && id == null
+                  ? context.bilingual('اختر المستخدم.', 'Choose a user.')
+                  : null,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'المستخدم'),
-              hint: Text(setup ? 'حساب جديد' : 'اختر المستخدم'),
+              decoration: InputDecoration(
+                labelText: context.bilingual('المستخدم', 'User'),
+              ),
+              hint: Text(
+                setup
+                    ? context.bilingual('حساب جديد', 'New account')
+                    : context.bilingual('اختر المستخدم', 'Choose a user'),
+              ),
               items: [
                 if (setup)
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: '',
-                    child: Text('إنشاء حساب جديد'),
+                    child: Text(
+                      context.bilingual('إنشاء حساب جديد', 'Create an account'),
+                    ),
                   ),
                 for (final profile in choices)
                   DropdownMenuItem(
@@ -235,14 +275,21 @@ class _UnlockScreenState extends State<_UnlockScreen> {
             TextFormField(
               controller: _name,
               enabled: !_busy,
-              decoration: const InputDecoration(labelText: 'اسم مالك المكتب'),
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? 'أدخل الاسم.' : null,
+              decoration: InputDecoration(
+                labelText: context.bilingual(
+                  'اسم مالك المكتب',
+                  'Office owner name',
+                ),
+              ),
+              validator: InputRules.name,
             ),
           if (temporary != null) Text(temporary.person.name),
           if (!setup && temporary == null && choices.isEmpty)
-            const Text(
-              'لا توجد حسابات مفعّلة برقم سري. راجع إعدادات المكتب أو النسخة الاحتياطية.',
+            Text(
+              context.bilingual(
+                'لا توجد حسابات مفعّلة برقم سري. راجع إعدادات المكتب أو النسخة الاحتياطية.',
+                'No active accounts have a PIN. Check office settings or your backup.',
+              ),
             ),
           TextFormField(
             controller: _pin,
@@ -254,10 +301,16 @@ class _UnlockScreenState extends State<_UnlockScreen> {
             maxLength: 12,
             textDirection: TextDirection.ltr,
             decoration: InputDecoration(
-              labelText: creatingPin ? 'الرقم السري الجديد' : 'الرقم السري',
+              labelText: creatingPin
+                  ? context.bilingual('الرقم السري الجديد', 'New PIN')
+                  : context.bilingual('الرقم السري', 'PIN'),
             ),
-            validator: (v) =>
-                PinHasher.valid(v ?? '') ? null : 'أدخل من ٦ إلى ١٢ رقمًا.',
+            validator: (v) => PinHasher.valid(v ?? '')
+                ? null
+                : context.bilingual(
+                    'أدخل من ٦ إلى ١٢ رقمًا.',
+                    'Enter 6 to 12 digits.',
+                  ),
             onFieldSubmitted: creatingPin ? null : (_) => _submit(setup),
           ),
           if (creatingPin)
@@ -270,11 +323,19 @@ class _UnlockScreenState extends State<_UnlockScreen> {
               keyboardType: TextInputType.number,
               maxLength: 12,
               textDirection: TextDirection.ltr,
-              decoration: const InputDecoration(labelText: 'تأكيد الرقم السري'),
+              decoration: InputDecoration(
+                labelText: context.bilingual(
+                  'تأكيد الرقم السري',
+                  'Confirm PIN',
+                ),
+              ),
               validator: (v) =>
                   PinHasher.normalize(v ?? '') == PinHasher.normalize(_pin.text)
                   ? null
-                  : 'الرقمان غير متطابقين.',
+                  : context.bilingual(
+                      'الرقمان غير متطابقين.',
+                      'The PINs do not match.',
+                    ),
             ),
           if (_error != null)
             Text(
@@ -288,16 +349,23 @@ class _UnlockScreenState extends State<_UnlockScreen> {
                 : () => _submit(setup),
             child: Text(
               _busy
-                  ? 'جارٍ التحقق…'
+                  ? context.bilingual('جارٍ التحقق…', 'Checking…')
                   : creatingPin
-                  ? 'حفظ الرقم السري'
-                  : 'فتح البرنامج',
+                  ? context.bilingual('حفظ الرقم السري', 'Save PIN')
+                  : widget.linking
+                  ? context.bilingual('تأكيد الربط', 'Confirm link')
+                  : context.bilingual('فتح البرنامج', 'Unlock app'),
             ),
           ),
           if (temporary != null)
             TextButton(
               onPressed: _busy ? null : widget.access.lock,
-              child: const Text('رجوع إلى اختيار المستخدم'),
+              child: Text(
+                context.bilingual(
+                  'رجوع إلى اختيار المستخدم',
+                  'Back to user selection',
+                ),
+              ),
             ),
         ],
       ),
@@ -306,7 +374,9 @@ class _UnlockScreenState extends State<_UnlockScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('سِنِب للمحاماة')),
+    appBar: AppBar(
+      title: const Text('Seneb'),
+    ),
     body: Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -320,10 +390,17 @@ class _UnlockScreenState extends State<_UnlockScreen> {
                     if (snapshot.hasError) {
                       return Column(
                         children: [
-                          const Text('تعذر تحميل حسابات المكتب.'),
+                          Text(
+                            context.bilingual(
+                              'تعذر تحميل حسابات المكتب.',
+                              'Could not load office accounts.',
+                            ),
+                          ),
                           TextButton(
                             onPressed: () => setState(() => _state = _load()),
-                            child: const Text('إعادة المحاولة'),
+                            child: Text(
+                              context.bilingual('إعادة المحاولة', 'Retry'),
+                            ),
                           ),
                         ],
                       );

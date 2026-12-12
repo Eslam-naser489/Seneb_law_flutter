@@ -158,6 +158,62 @@ class OfficeAccess extends ChangeNotifier {
         });
       });
 
+  // Bind only after owner setup or successful local verification. Resetting a
+  // staff PIN advances credentialsVersion and invalidates the old link.
+  Future<void> linkAccount(String fingerprint) => _base._writes.run(() async {
+    final current = _session!;
+    await _validate(current);
+    final staffId = current.person.id;
+    final key = 'account:$staffId';
+    final link = jsonEncode([fingerprint, current._credentialVersion]);
+    final existing = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.id.equals(key))).getSingleOrNull();
+    if (existing?.valueJson == link && existing?.deletedAt == null) return;
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            id: 'account:$staffId',
+            key: 'account:$staffId',
+            scopeOwnerId: Value(staffId),
+            valueJson: link,
+            updatedAt: Value(_now),
+          ),
+        );
+  });
+
+  Future<bool> signInLinked(String fingerprint) => _base._writes.run(() async {
+    final generation = _generation;
+    final settings = _db.appSettings;
+    final links =
+        await (_db.select(settings)..where(
+              (row) => row.key.like('account:%') & row.deletedAt.isNull(),
+            ))
+            .get();
+    for (final link in links) {
+      final data = jsonDecode(link.valueJson) as List;
+      if (data.first != fingerprint) continue;
+      final person = await _person(link.scopeOwnerId!);
+      final credentials = await _credential(person.id);
+      if (!person.isActive ||
+          credentials.mustChangePin ||
+          credentials.credentialsVersion != data.last ||
+          generation != _generation ||
+          _disposed) {
+        return false;
+      }
+      _session = StaffSession._(
+        person,
+        credentials.credentialsVersion,
+        mustChangePin: false,
+      );
+      notifyListeners();
+      return true;
+    }
+    return false;
+  });
+
   Future<void> signIn(String id, String pin) {
     lock();
     final generation = _generation;

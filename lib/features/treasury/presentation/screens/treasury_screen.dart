@@ -1,4 +1,7 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
+import 'package:seneb_law/core/validation/input_rules.dart';
 import 'package:flutter/material.dart';
+import 'package:seneb_law/core/money/money.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:seneb_law/app/theme/app_colors.dart';
 import 'package:seneb_law/app/theme/app_widgets.dart';
@@ -39,15 +42,23 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
     final saved = await showAsyncSaveDialog(
       context: context,
       builder: (_) => AsyncSaveDialog(
-        title: 'إضافة حركة مالية',
+        title: context.bilingual('إضافة حركة مالية', 'Add transaction'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             StatefulBuilder(
               builder: (context, update) => SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'INCOME', label: Text('إيراد / أتعاب')),
-                  ButtonSegment(value: 'EXPENSE', label: Text('مصروفات')),
+                segments: [
+                  ButtonSegment(
+                    value: 'INCOME',
+                    label: Text(
+                      context.bilingual('إيراد / أتعاب', 'Income or fees'),
+                    ),
+                  ),
+                  ButtonSegment(
+                    value: 'EXPENSE',
+                    label: Text(context.bilingual('مصروفات', 'Expenses')),
+                  ),
                 ],
                 selected: {_selectedType},
                 onSelectionChanged: (value) =>
@@ -55,35 +66,32 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            TextField(
+            TextFormField(
+              validator: InputRules.requiredText,
               controller: _titleController,
-              decoration: const InputDecoration(
-                labelText: 'البيان',
+              decoration: InputDecoration(
+                labelText: context.bilingual('البيان', 'Description'),
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
-            TextField(
+            TextFormField(
+              validator: (v) => InputRules.amount(v),
               controller: _amountController,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'المبلغ (جنيه)',
+              decoration: InputDecoration(
+                labelText: context.bilingual('المبلغ (جنيه)', 'Amount (EGP)'),
                 border: OutlineInputBorder(),
               ),
             ),
           ],
         ),
-        validate: () {
-          final amount = double.tryParse(_amountController.text);
-          if (amount == null || !amount.isFinite || amount <= 0) {
-            return 'أدخل مبلغًا صحيحًا أكبر من صفر.';
-          }
-          if (_titleController.text.trim().isEmpty) return 'اكتب البيان أولًا.';
-          return null;
-        },
+        validate: () => null,
         onSave: () => cubit.addTransaction(
           title: _titleController.text.trim(),
-          amount: double.parse(_amountController.text),
+          amount: double.parse(
+            Money.parse(_amountController.text).toDecimalString(),
+          ),
           type: _selectedType,
         ),
       ),
@@ -104,7 +112,7 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
       child: Container(
         padding: const EdgeInsets.all(14.0),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0xFFE2E8F0)),
           boxShadow: const [
@@ -128,10 +136,10 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
             const SizedBox(height: 8),
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: AppColors.secondaryText,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 4),
@@ -152,14 +160,25 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('الخزينة والماليات')),
+      appBar: AppBar(
+        title: Text(
+          context.bilingual('الخزينة والماليات', 'Treasury and finance'),
+        ),
+      ),
       body: BlocBuilder<TreasuryCubit, TreasuryState>(
         builder: (context, state) {
           if (state is TreasuryLoading) {
             return const Center(child: CircularProgressIndicator());
           }
           if (state is TreasuryError) {
-            return Center(child: Text('خطأ: ${state.message}'));
+            return Center(
+              child: Text(
+                context.bilingual(
+                  'خطأ: ${state.message}',
+                  'Error: ${state.message}',
+                ),
+              ),
+            );
           }
 
           if (state is TreasuryLoaded) {
@@ -176,19 +195,19 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
                   child: Row(
                     children: [
                       _buildSummaryCard(
-                        'إيرادات',
+                        context.bilingual('إيرادات', 'Income'),
                         state.summary['income']!,
                         Colors.green,
                         Icons.arrow_downward,
                       ),
                       _buildSummaryCard(
-                        'مصروفات',
+                        context.bilingual('مصروفات', 'Expenses'),
                         state.summary['expense']!,
                         Colors.red,
                         Icons.arrow_upward,
                       ),
                       _buildSummaryCard(
-                        'الصافي',
+                        context.bilingual('الصافي', 'Net'),
                         state.summary['net']!,
                         Theme.of(context).primaryColor,
                         Icons.account_balance_wallet,
@@ -197,12 +216,15 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
                   ),
                 ),
                 const Divider(),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.all(8.0),
                   child: Align(
-                    alignment: Alignment.centerRight,
+                    alignment: AlignmentDirectional.centerEnd,
                     child: Text(
-                      'سجل الحركات المالية',
+                      context.bilingual(
+                        'سجل الحركات المالية',
+                        'Transaction history',
+                      ),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -213,38 +235,61 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
                 // قائمة الحركات
                 Expanded(
                   child: state.transactions.isEmpty
-                      ? const Center(
+                      ? Center(
                           child: Padding(
                             padding: EdgeInsets.all(32),
                             child: AppEmptyState(
                               icon: Icons.account_balance_wallet_outlined,
-                              title: 'لا توجد حركات مالية مسجلة',
-                              subtitle: 'سجّل أول حركة إيراد أو مصروف في الخزينة.',
+                              title: context.bilingual(
+                                'لا توجد حركات مالية مسجلة',
+                                'No transactions recorded',
+                              ),
+                              subtitle: context.bilingual(
+                                'سجّل أول حركة إيراد أو مصروف في الخزينة.',
+                                'Record your first income or expense transaction.',
+                              ),
                             ),
                           ),
                         )
                       : ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
                           itemCount: state.transactions.length,
                           itemBuilder: (context, index) {
                             final t = state.transactions[index];
                             final isIncome = t.type == 'INCOME';
-                            final color = isIncome ? AppColors.success : AppColors.error;
+                            final color = isIncome
+                                ? AppColors.success
+                                : AppColors.error;
                             return Card(
                               margin: const EdgeInsets.only(bottom: 8),
                               child: ListTile(
                                 leading: CircleAvatar(
                                   backgroundColor: color.withValues(alpha: 0.1),
                                   child: Icon(
-                                    isIncome ? Icons.arrow_downward : Icons.arrow_upward,
+                                    isIncome
+                                        ? Icons.arrow_downward
+                                        : Icons.arrow_upward,
                                     color: color,
                                     size: 20,
                                   ),
                                 ),
-                                title: Text(t.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                title: Text(
+                                  t.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                                 subtitle: Text(
                                   '${t.transactionDate.year}-${t.transactionDate.month}-${t.transactionDate.day}',
-                                  style: const TextStyle(color: AppColors.secondaryText, fontSize: 13),
+                                  style: TextStyle(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                    fontSize: 13,
+                                  ),
                                 ),
                                 trailing: Text(
                                   '${isIncome ? '+' : '-'}${t.amount} ج.م',
@@ -274,7 +319,7 @@ class _TreasuryScreenState extends State<TreasuryScreen> {
                 context.read<TreasuryCubit>(),
               ),
         icon: const Icon(Icons.add),
-        label: const Text('حركة جديدة'),
+        label: Text(context.bilingual('حركة جديدة', 'New transaction')),
       ),
     );
   }

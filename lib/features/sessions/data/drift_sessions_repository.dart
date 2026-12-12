@@ -58,6 +58,7 @@ class DriftSessionsRepository implements SessionsRepository {
             id: id,
             caseId: caseId,
             sessionDate: sessionDate,
+            timeSpecified: const Value(true),
             courtLocation: courtLocation,
             circleNumber: Value(circleNumber?.trim()),
             decision: Value(decision?.trim()),

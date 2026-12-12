@@ -1,3 +1,5 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
+import 'package:seneb_law/core/validation/input_rules.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -43,8 +45,11 @@ class _TeamScreenState extends State<TeamScreen> {
         context: context,
         builder: (_) => AsyncSaveDialog(
           title: person == null
-              ? 'إضافة عضو لفريق المكتب'
-              : 'تعديل بيانات العضو',
+              ? context.bilingual(
+                  'إضافة عضو لفريق المكتب',
+                  'Add office team member',
+                )
+              : context.bilingual('تعديل بيانات العضو', 'Edit team member'),
           errorMessage: workspaceError,
           content: SizedBox(
             width: 430,
@@ -65,7 +70,10 @@ class _TeamScreenState extends State<TeamScreen> {
                               final selection = await FilePicker.pickFile(
                                 type: FileType.custom,
                                 allowedExtensions: ['png', 'jpg', 'jpeg'],
-                                dialogTitle: 'اختر صورة العضو',
+                                dialogTitle: context.bilingual(
+                                  'اختر صورة العضو',
+                                  'Choose team member photo',
+                                ),
                               );
                               if (selection?.path == null || !context.mounted) {
                                 return;
@@ -100,7 +108,9 @@ class _TeamScreenState extends State<TeamScreen> {
                               }
                             }
                           },
-                          child: const Text('اختيار صورة'),
+                          child: Text(
+                            context.bilingual('اختيار صورة', 'Choose photo'),
+                          ),
                         ),
                         if (current != null)
                           TextButton(
@@ -108,40 +118,60 @@ class _TeamScreenState extends State<TeamScreen> {
                               photo = null;
                               removePhoto = true;
                             }),
-                            child: const Text('إزالة الصورة'),
+                            child: Text(
+                              context.bilingual('إزالة الصورة', 'Remove photo'),
+                            ),
                           ),
                       ],
                     );
                   },
                 ),
-                TextField(
+                TextFormField(
+                  validator: InputRules.name,
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'الاسم'),
+                  decoration: InputDecoration(
+                    labelText: context.bilingual('الاسم', 'Name'),
+                  ),
                 ),
-                TextField(
+                TextFormField(
+                  validator: InputRules.phone,
                   controller: phone,
                   textDirection: TextDirection.ltr,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'الهاتف'),
+                  decoration: InputDecoration(
+                    labelText: context.bilingual('الهاتف', 'Phone'),
+                  ),
                 ),
-                TextField(
+                TextFormField(
+                  validator: InputRules.email,
                   controller: email,
                   textDirection: TextDirection.ltr,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'البريد الإلكتروني',
+                  decoration: InputDecoration(
+                    labelText: context.bilingual('البريد الإلكتروني', 'Email'),
                   ),
                 ),
-                TextField(
+                TextFormField(
+                  validator: (v) =>
+                      v == null ||
+                          v.trim().isEmpty ||
+                          RegExp(r'[0-9]').hasMatch(PinHasher.normalize(v))
+                      ? null
+                      : 'أدخل رقم القيد بالنقابة.',
                   controller: bar,
                   textDirection: TextDirection.ltr,
-                  decoration: const InputDecoration(
-                    labelText: 'رقم القيد بالنقابة',
+                  decoration: InputDecoration(
+                    labelText: context.bilingual(
+                      'رقم القيد بالنقابة',
+                      'Bar registration number',
+                    ),
                   ),
                 ),
                 DropdownButtonFormField<OfficeRole>(
                   initialValue: role,
-                  decoration: const InputDecoration(labelText: 'دور المكتب'),
+                  decoration: InputDecoration(
+                    labelText: context.bilingual('دور المكتب', 'Office role'),
+                  ),
                   items: [
                     for (final option in OfficeRole.values.where(
                       (r) => role == OfficeRole.owner
@@ -158,21 +188,36 @@ class _TeamScreenState extends State<TeamScreen> {
                       : (value) => role = value!,
                 ),
                 if (person == null) ...[
-                  _pinField(pin, 'رقم سري مؤقت'),
-                  _pinField(confirm, 'تأكيد الرقم المؤقت'),
+                  _pinField(
+                    pin,
+                    context.bilingual('رقم سري مؤقت', 'Temporary PIN'),
+                  ),
+                  _pinField(
+                    confirm,
+                    context.bilingual(
+                      'تأكيد الرقم المؤقت',
+                      'Confirm temporary PIN',
+                    ),
+                    match: pin,
+                  ),
                 ],
               ],
             ),
           ),
           validate: () {
-            if (name.text.trim().isEmpty) return 'أدخل الاسم.';
+            if (name.text.trim().isEmpty) {
+              return context.bilingual('أدخل الاسم.', 'Enter a name.');
+            }
             if (person == null && !PinHasher.valid(pin.text)) {
               return 'أدخل رقمًا سريًا من ٦ إلى ١٢ رقمًا.';
             }
             if (person == null &&
                 PinHasher.normalize(pin.text) !=
                     PinHasher.normalize(confirm.text)) {
-              return 'الرقمان غير متطابقين.';
+              return context.bilingual(
+                'الرقمان غير متطابقين.',
+                'The PINs do not match.',
+              );
             }
             return null;
           },
@@ -211,19 +256,41 @@ class _TeamScreenState extends State<TeamScreen> {
       final saved = await showAsyncSaveDialog(
         context: context,
         builder: (_) => AsyncSaveDialog(
-          title: 'تعيين رقم سري مؤقت',
+          title: context.bilingual('تعيين رقم سري مؤقت', 'Set temporary PIN'),
           errorMessage: workspaceError,
           content: SizedBox(
             width: 400,
             child: Column(
               children: [
                 Text(profile.person.name),
-                _pinField(ownerPin, 'الرقم السري لمالك المكتب'),
-                _pinField(pin, 'الرقم المؤقت الجديد'),
-                _pinField(confirm, 'تأكيد الرقم المؤقت'),
-                TextField(
+                _pinField(
+                  ownerPin,
+                  context.bilingual(
+                    'الرقم السري لمالك المكتب',
+                    'Office owner PIN',
+                  ),
+                ),
+                _pinField(
+                  pin,
+                  context.bilingual('الرقم المؤقت الجديد', 'New temporary PIN'),
+                ),
+                _pinField(
+                  confirm,
+                  context.bilingual(
+                    'تأكيد الرقم المؤقت',
+                    'Confirm temporary PIN',
+                  ),
+                  match: pin,
+                ),
+                TextFormField(
+                  validator: InputRules.requiredText,
                   controller: reason,
-                  decoration: const InputDecoration(labelText: 'سبب التعيين'),
+                  decoration: InputDecoration(
+                    labelText: context.bilingual(
+                      'سبب التعيين',
+                      'Reason for reset',
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -234,9 +301,14 @@ class _TeamScreenState extends State<TeamScreen> {
             }
             if (PinHasher.normalize(pin.text) !=
                 PinHasher.normalize(confirm.text)) {
-              return 'الرقمان غير متطابقين.';
+              return context.bilingual(
+                'الرقمان غير متطابقين.',
+                'The PINs do not match.',
+              );
             }
-            if (reason.text.trim().isEmpty) return 'اكتب السبب.';
+            if (reason.text.trim().isEmpty) {
+              return context.bilingual('اكتب السبب.', 'Enter a reason.');
+            }
             return null;
           },
           onSave: () async {
@@ -264,13 +336,20 @@ class _TeamScreenState extends State<TeamScreen> {
       final saved = await showAsyncSaveDialog(
         context: context,
         builder: (_) => AsyncSaveDialog(
-          title: profile.person.isActive ? 'إيقاف الحساب' : 'تفعيل الحساب',
+          title: profile.person.isActive
+              ? context.bilingual('إيقاف الحساب', 'Deactivate account')
+              : context.bilingual('تفعيل الحساب', 'Activate account'),
           errorMessage: workspaceError,
-          content: TextField(
+          content: TextFormField(
+            validator: InputRules.requiredText,
             controller: reason,
-            decoration: const InputDecoration(labelText: 'السبب'),
+            decoration: InputDecoration(
+              labelText: context.bilingual('السبب', 'Reason'),
+            ),
           ),
-          validate: () => reason.text.trim().isEmpty ? 'اكتب السبب.' : null,
+          validate: () => reason.text.trim().isEmpty
+              ? context.bilingual('اكتب السبب.', 'Enter a reason.')
+              : null,
           onSave: () async {
             await _repo.setStaffActive(
               profile.person.id,
@@ -289,11 +368,13 @@ class _TeamScreenState extends State<TeamScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('فريق المكتب')),
-    floatingActionButton: FloatingActionButton.extended(
+    appBar: AppBar(
+      title: Text(context.bilingual('فريق المكتب', 'Office team')),
+    ),
+    floatingActionButton: !_repo.canEdit ? null : FloatingActionButton.extended(
       onPressed: _edit,
       icon: const Icon(Icons.person_add),
-      label: const Text('إضافة عضو'),
+      label: Text(context.bilingual('إضافة عضو', 'Add team member')),
     ),
     body: WorkspaceLoad(
       future: _data,
@@ -302,7 +383,14 @@ class _TeamScreenState extends State<TeamScreen> {
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
         children: [
           if (profiles.length == 1)
-            const ListTile(title: Text('لم تُضف أعضاء آخرين لفريق المكتب.')),
+            ListTile(
+              title: Text(
+                context.bilingual(
+                  'لم تُضف أعضاء آخرين لفريق المكتب.',
+                  'There are no other team members yet.',
+                ),
+              ),
+            ),
           for (final profile in profiles)
             Card(
               child: ListTile(
@@ -320,26 +408,35 @@ class _TeamScreenState extends State<TeamScreen> {
                 onTap: () => context.push(
                   '/team/${Uri.encodeComponent(profile.person.id)}/workload',
                 ),
-                trailing: PopupMenuButton<String>(
+                trailing: !_repo.canEdit ? null : PopupMenuButton<String>(
                   onSelected: (action) {
                     if (action == 'edit') _edit(profile);
                     if (action == 'pin') _reset(profile);
                     if (action == 'active') _toggle(profile);
                   },
                   itemBuilder: (_) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'edit',
-                      child: Text('تعديل البيانات'),
+                      child: Text(
+                        context.bilingual('تعديل البيانات', 'Edit details'),
+                      ),
                     ),
                     if (profile.person.role != OfficeRole.owner.code) ...[
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'pin',
-                        child: Text('تعيين رقم سري مؤقت'),
+                        child: Text(
+                          context.bilingual(
+                            'تعيين رقم سري مؤقت',
+                            'Set temporary PIN',
+                          ),
+                        ),
                       ),
                       PopupMenuItem(
                         value: 'active',
                         child: Text(
-                          profile.person.isActive ? 'إيقاف' : 'تفعيل',
+                          profile.person.isActive
+                              ? context.bilingual('إيقاف', 'Deactivate')
+                              : context.bilingual('تفعيل', 'Activate'),
                         ),
                       ),
                     ],
@@ -353,7 +450,17 @@ class _TeamScreenState extends State<TeamScreen> {
   );
 }
 
-Widget _pinField(TextEditingController controller, String label) => TextField(
+Widget _pinField(
+  TextEditingController controller,
+  String label, {
+  TextEditingController? match,
+}) => TextFormField(
+  validator: (v) => !PinHasher.valid(v ?? '')
+      ? 'الرقم السري من ٦ إلى ١٢ رقمًا.'
+      : match != null &&
+            PinHasher.normalize(v!) != PinHasher.normalize(match.text)
+      ? 'تأكيد الرقم لا يطابق الرقم الجديد.'
+      : null,
   controller: controller,
   obscureText: true,
   enableSuggestions: false,
@@ -395,28 +502,43 @@ class _WorkloadScreenState extends State<WorkloadScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('عبء العمل')),
+    appBar: AppBar(title: Text(context.bilingual('عبء العمل', 'Workload'))),
     body: WorkspaceLoad(
       future: _data,
       retry: () => setState(() => _data = _load()),
       buildData: (d) => ListView(
         children: [
           ListTile(
-            title: const Text('القضايا النشطة'),
+            title: Text(context.bilingual('القضايا النشطة', 'Active cases')),
             trailing: Text('${d.activeCases}'),
           ),
           ListTile(
-            title: const Text('الجلسات القادمة'),
+            title: Text(
+              context.bilingual('الجلسات القادمة', 'Upcoming hearings'),
+            ),
             trailing: Text('${d.upcomingSessions}'),
           ),
           const Divider(),
-          const ListTile(title: Text('الموكلون المسندون')),
+          ListTile(
+            title: Text(
+              context.bilingual('الموكلون المسندون', 'Assigned clients'),
+            ),
+          ),
           if (d.clients.isEmpty)
-            const ListTile(title: Text('لا توجد إسنادات مباشرة لموكلين.')),
+            ListTile(
+              title: Text(
+                context.bilingual(
+                  'لا توجد إسنادات مباشرة لموكلين.',
+                  'No clients are assigned directly.',
+                ),
+              ),
+            ),
           for (final client in d.clients)
             ListTile(
               title: Text(client.name),
-              subtitle: client.isArchived ? const Text('مؤرشف') : null,
+              subtitle: client.isArchived
+                  ? Text(context.bilingual('مؤرشف', 'Archived'))
+                  : null,
               onTap: () =>
                   context.push('/client/${Uri.encodeComponent(client.id)}'),
             ),

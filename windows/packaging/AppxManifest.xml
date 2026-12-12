@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="SenebLaw.Preview" Publisher="CN=Seneb Law Test" Version="1.0.4.5" ProcessorArchitecture="x64"/>
+  <Properties>
+    <DisplayName>Seneb</DisplayName>
+    <PublisherDisplayName>Seneb Law Test</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.22621.0"/>
+  </Dependencies>
+  <Resources><Resource Language="ar"/><Resource Language="en-US"/></Resources>
+  <Applications>
+    <Application Id="Office" Executable="seneb_law.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Seneb" Description="Seneb"
+        BackgroundColor="transparent" Square150x150Logo="Assets\Square150.png"
+        Square44x44Logo="Assets\Square44.png"/>
+    </Application>
+  </Applications>
+  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
+</Package>

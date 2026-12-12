@@ -1,3 +1,5 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
+import '../../../core/validation/input_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
@@ -39,7 +41,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(workspaceError(e) ?? 'تعذرت العملية. أعد المحاولة.'),
+            content: Text(workspaceError(e) ?? context.bilingual('تعذرت العملية. أعد المحاولة.', 'The operation failed. Try again.')),
           ),
         );
       }
@@ -55,13 +57,23 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
 
   Future<void> previewReceipt(int number) async {
     final current = await repo.readReceipt(number);
-    final entry = (await repo.clientAccount(widget.clientId)).entries.firstWhere((e) => e.id == current.entryId);
-    final prepared = await repo.prepareReport(ReportRequest(clientId: widget.clientId, caseId: entry.caseId, kind: 'RECEIPT', receiptNumber: number));
+    final entry = (await repo.clientAccount(
+      widget.clientId,
+    )).entries.firstWhere((e) => e.id == current.entryId);
+    final prepared = await repo.prepareReport(
+      ReportRequest(
+        clientId: widget.clientId,
+        caseId: entry.caseId,
+        kind: 'RECEIPT',
+        receiptNumber: number,
+      ),
+    );
     final bytes = await ReportPdf.build(prepared);
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ReportPreviewScreen(repo: repo, prepared: prepared, pdf: bytes),
+        builder: (_) =>
+            ReportPreviewScreen(repo: repo, prepared: prepared, pdf: bytes),
       ),
     );
   }
@@ -73,6 +85,19 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
     try {
       final ok = await financeForm(
         context,
+        validators: {
+          from: (v) => financeDateError(v, optional: true),
+          through: (v) {
+            final error = financeDateError(v);
+            if (error == null &&
+                from.text.trim().isNotEmpty &&
+                financeDateError(from.text) == null &&
+                parseFinanceDate(from.text).isAfter(parseFinanceDate(v!))) {
+              return context.bilingual('نهاية الفترة تسبق بدايتها.', 'The period end precedes its start.');
+            }
+            return error;
+          },
+        },
         title: 'فترة كشف الحساب',
         saveLabel: 'معاينة',
         fields: {
@@ -92,12 +117,20 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
       from.dispose();
       through.dispose();
     }
-    final prepared = await repo.prepareReport(ReportRequest(clientId: widget.clientId, kind: 'STATEMENT', from: start, through: end));
+    final prepared = await repo.prepareReport(
+      ReportRequest(
+        clientId: widget.clientId,
+        kind: 'STATEMENT',
+        from: start,
+        through: end,
+      ),
+    );
     final bytes = await ReportPdf.build(prepared);
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ReportPreviewScreen(repo: repo, prepared: prepared, pdf: bytes),
+        builder: (_) =>
+            ReportPreviewScreen(repo: repo, prepared: prepared, pdf: bytes),
       ),
     );
   }
@@ -113,6 +146,15 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
     try {
       await financeForm(
         context,
+        validators: {
+          due: (v) => financeDateError(v),
+          minutes: (v) {
+            final n = InputRules.integer(v);
+            return n == null || n < 1 || n > 1000000
+                ? 'أدخل عدد دقائق صحيحًا من ١ إلى ١٠٠٠٠٠٠.'
+                : null;
+          },
+        },
         title: 'إثبات عمل بالساعة',
         fields: {
           'دقائق العمل': minutes,
@@ -120,7 +162,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
           'الاستحقاق YYYY-MM-DD': due,
         },
         save: () async {
-          final value = int.tryParse(minutes.text);
+          final value = InputRules.integer(minutes.text);
           if (value == null) {
             throw const FormatException('أدخل الدقائق بالأرقام 0–9.');
           }
@@ -140,13 +182,37 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
     }
   }
 
+  Widget _balanceChip(String label, IconData icon, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(
+      color: Color.alphaBlend(
+        color.withValues(alpha: .1),
+        Theme.of(context).colorScheme.surface,
+      ),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: color, size: 18),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(color: color, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('حساب الموكل'),
+      title: Text(context.bilingual('حساب الموكل', 'Client account')),
       actions: [
         IconButton(
-          tooltip: 'تحديث',
+          tooltip: context.bilingual('تحديث', 'Refresh'),
           onPressed: busy ? null : refresh,
           icon: const Icon(Icons.refresh),
         ),
@@ -167,17 +233,29 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                     a.client.name,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  Text(
-                    '${a.balance < 0 ? 'رصيد لصالح الموكل' : 'المستحق على الموكل'}: ${moneyText(a.balance.abs())}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      _balanceChip(
+                        '${a.balance < 0 ? context.bilingual('رصيد لصالح الموكل', 'Client credit balance') : context.bilingual('المستحق على الموكل', 'Amount due from client')}: ${moneyText(a.balance.abs())}',
+                        Icons.account_balance_wallet_outlined,
+                        const Color(0xff19587b),
+                      ),
+                      _balanceChip(
+                        context.bilingual('رصيد سداد غير مخصص: ${moneyText(a.unappliedCredit)}', 'Unallocated credit: ${moneyText(a.unappliedCredit)}'),
+                        Icons.payments_outlined,
+                        const Color(0xff67508a),
+                      ),
+                    ],
                   ),
-                  Text('رصيد سداد غير مخصص: ${moneyText(a.unappliedCredit)}'),
                   Wrap(
                     spacing: 16,
                     children: [
                       for (final c in a.cases)
                         Text(
-                          'القضية ${c.caseNumber}: ${moneyText(a.caseBalance(c.id))}',
+                          context.bilingual('القضية ${c.caseNumber}: ${moneyText(a.caseBalance(c.id))}', 'Case ${c.caseNumber}: ${moneyText(a.caseBalance(c.id))}'),
                         ),
                     ],
                   ),
@@ -185,7 +263,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                     spacing: 8,
                     runSpacing: 4,
                     children: [
-                      FilledButton(
+                      if (repo.canEdit) FilledButton(
                         onPressed: busy
                             ? null
                             : () => run(() async {
@@ -196,9 +274,11 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                   initialCaseId: widget.caseId,
                                 );
                               }),
-                        child: const Text('إضافة حركة'),
+                        child: Text(
+                          context.bilingual('إضافة حركة', 'Add transaction'),
+                        ),
                       ),
-                      OutlinedButton(
+                      if (repo.canEdit) OutlinedButton(
                         onPressed: busy
                             ? null
                             : () => run(() async {
@@ -209,33 +289,44 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                   initialCaseId: widget.caseId,
                                 );
                               }),
-                        child: const Text('اتفاق أتعاب'),
+                        child: Text(
+                          context.bilingual('اتفاق أتعاب', 'Fee agreement'),
+                        ),
                       ),
-                      OutlinedButton(
+                      if (repo.canEdit) OutlinedButton(
                         onPressed: busy
                             ? null
                             : () => run(() async {
                                 await allocationDialog(context, repo, a);
                               }),
-                        child: const Text('تخصيص سداد'),
+                        child: Text(
+                          context.bilingual('تخصيص سداد', 'Allocate payment'),
+                        ),
                       ),
                       OutlinedButton(
                         onPressed: busy ? null : () => run(() => statement(a)),
-                        child: const Text('كشف حساب PDF'),
+                        child: Text(
+                          context.bilingual('كشف حساب PDF', 'PDF statement'),
+                        ),
                       ),
                     ],
                   ),
                 ],
               ),
             ),
-            const TabBar(
+            TabBar(
+              labelColor: Color(0xff142d55),
+              unselectedLabelColor: Color(0xff445671),
+              indicator: UnderlineTabIndicator(
+                borderSide: BorderSide(width: 3, color: Color(0xff285d99)),
+              ),
               isScrollable: true,
               tabs: [
-                Tab(text: 'الحركات'),
-                Tab(text: 'الأقساط'),
-                Tab(text: 'الاتفاقات'),
-                Tab(text: 'التخصيصات'),
-                Tab(text: 'الإيصالات'),
+                Tab(text: context.bilingual('الحركات', 'Transactions')),
+                Tab(text: context.bilingual('الأقساط', 'Installments')),
+                Tab(text: context.bilingual('الاتفاقات', 'Agreements')),
+                Tab(text: context.bilingual('التخصيصات', 'Allocations')),
+                Tab(text: context.bilingual('الإيصالات', 'Receipts')),
               ],
             ),
             Expanded(
@@ -247,7 +338,7 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                           (e) => Card(
                             child: ListTile(
                               title: Text(
-                                '${ledgerLabels[e.kind]} — ${moneyText(e.amountMinor)}${e.voidedAt == null ? '' : ' — ملغاة'}',
+                                '${financeKindLabel(context, ledgerLabels, e.kind)} — ${moneyText(e.amountMinor)}${e.voidedAt == null ? '' : ' — ملغاة'}',
                               ),
                               subtitle: Text(
                                 '${e.description}\n${financeDate(e.occurredAt)}${e.voidReason == null ? '' : '\n${e.voidReason}'}',
@@ -272,7 +363,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                   if (action == 'void' && context.mounted) {
                                     await financeReasonDialog(
                                       context,
-                                      'إلغاء الحركة وإيصالها',
+                                      context.bilingual(
+                                        'إلغاء الحركة وإيصالها',
+                                        'Void transaction and its receipt',
+                                      ),
                                       (reason) => repo.changeLedger(
                                         e.id,
                                         expectedRevision: e.revision,
@@ -288,20 +382,27 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                   }
                                 }),
                                 itemBuilder: (_) => [
-                                  const PopupMenuItem(
+                                  PopupMenuItem(
                                     value: 'history',
-                                    child: Text('سجل التغييرات'),
+                                    child: Text(
+                                      context.bilingual(
+                                        'سجل التغييرات',
+                                        'Change history',
+                                      ),
+                                    ),
                                   ),
-                                  if (e.voidedAt == null) ...[
+                                  if (repo.canEdit && e.voidedAt == null) ...[
                                     if (e.agreementId == null ||
                                         a.agreements.any(
                                           (g) =>
                                               g.id == e.agreementId &&
                                               g.kind == 'HOURLY',
                                         ))
-                                      const PopupMenuItem(
+                                      PopupMenuItem(
                                         value: 'edit',
-                                        child: Text('تصحيح'),
+                                        child: Text(
+                                          context.bilingual('تصحيح', 'Correct'),
+                                        ),
                                       ),
                                     if (e.agreementId == null ||
                                         a.agreements.any(
@@ -309,14 +410,24 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                               g.id == e.agreementId &&
                                               g.kind == 'HOURLY',
                                         ))
-                                      const PopupMenuItem(
+                                      PopupMenuItem(
                                         value: 'void',
-                                        child: Text('إلغاء الحركة'),
+                                        child: Text(
+                                          context.bilingual(
+                                            'إلغاء الحركة',
+                                            'Void transaction',
+                                          ),
+                                        ),
                                       ),
                                     if (['PAYMENT', 'REFUND'].contains(e.kind))
-                                      const PopupMenuItem(
+                                      PopupMenuItem(
                                         value: 'receipt',
-                                        child: Text('إصدار / عرض الإيصال'),
+                                        child: Text(
+                                          context.bilingual(
+                                            'إصدار / عرض الإيصال',
+                                            'Issue or view receipt',
+                                          ),
+                                        ),
                                       ),
                                   ],
                                 ],
@@ -325,21 +436,35 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                           ),
                         )
                         .toList(),
-                    'لا توجد حركات مالية. أضف اتفاق أتعاب أو دفعة.',
+                    context.bilingual(
+                      'لا توجد حركات مالية. أضف اتفاق أتعاب أو دفعة.',
+                      'No transactions. Add a fee agreement or payment.',
+                    ),
                   ),
                   _list([
-                    const ListTile(
-                      title: Text('التذكيرات محلية'),
+                    ListTile(
+                      title: Text(
+                        context.bilingual(
+                          'التذكيرات محلية',
+                          'Reminders on this device',
+                        ),
+                      ),
                       subtitle: Text(
-                        'يظهر التنبيه قبل الاستحقاق حسب الأيام المحددة. لا تُرسل رسائل للموكل تلقائيًا.',
+                        context.bilingual(
+                          'يظهر التنبيه قبل الاستحقاق حسب الأيام المحددة. لا تُرسل رسائل للموكل تلقائيًا.',
+                          'The reminder appears before the due date. The client does not receive automatic messages.',
+                        ),
                       ),
                     ),
                     for (final i in a.installments)
                       ListTile(
-                        trailing: i.voidedAt != null
+                        trailing: !repo.canEdit || i.voidedAt != null
                             ? null
                             : IconButton(
-                                tooltip: 'إعادة جدولة القسط',
+                                tooltip: context.bilingual(
+                                  'إعادة جدولة القسط',
+                                  'Reschedule installment',
+                                ),
                                 icon: const Icon(Icons.edit_calendar_outlined),
                                 onPressed: busy
                                     ? null
@@ -369,16 +494,16 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                               : Icons.schedule,
                         ),
                       ),
-                  ], 'لا توجد أقساط.'),
+                  ], context.bilingual('لا توجد أقساط.', 'No installments.')),
                   _list(
                     a.agreements
                         .map(
                           (g) => ListTile(
                             title: Text(
-                              '${agreementLabels[g.kind]} — ${moneyText(g.amountMinor)}${g.kind == 'HOURLY' ? ' / ساعة' : ''}${g.voidedAt == null ? '' : ' — ملغى'}',
+                              '${financeKindLabel(context, agreementLabels, g.kind)} — ${moneyText(g.amountMinor)}${g.kind == 'HOURLY' ? ' / ساعة' : ''}${g.voidedAt == null ? '' : ' — ملغى'}',
                             ),
                             subtitle: Text(g.terms),
-                            trailing: g.voidedAt != null
+                            trailing: !repo.canEdit || g.voidedAt != null
                                 ? null
                                 : PopupMenuButton<String>(
                                     enabled: !busy,
@@ -388,7 +513,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                       } else {
                                         await financeReasonDialog(
                                           context,
-                                          'إلغاء الاتفاق وأتعابه وأقساطه',
+                                          context.bilingual(
+                                            'إلغاء الاتفاق وأتعابه وأقساطه',
+                                            'Void agreement, fees and installments',
+                                          ),
                                           (reason) =>
                                               repo.voidAgreement(g.id, reason),
                                         );
@@ -396,20 +524,33 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                                     }),
                                     itemBuilder: (_) => [
                                       if (g.kind == 'HOURLY')
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'hours',
-                                          child: Text('إثبات عمل'),
+                                          child: Text(
+                                            context.bilingual(
+                                              'إثبات عمل',
+                                              'Record work',
+                                            ),
+                                          ),
                                         ),
-                                      const PopupMenuItem(
+                                      PopupMenuItem(
                                         value: 'void',
-                                        child: Text('إلغاء لتصحيح الاتفاق'),
+                                        child: Text(
+                                          context.bilingual(
+                                            'إلغاء لتصحيح الاتفاق',
+                                            'Void to correct agreement',
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
                           ),
                         )
                         .toList(),
-                    'لا يوجد اتفاق أتعاب.',
+                    context.bilingual(
+                      'لا يوجد اتفاق أتعاب.',
+                      'No fee agreement.',
+                    ),
                   ),
                   _list(
                     a.allocations
@@ -420,19 +561,31 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                             ),
                             subtitle: Text(
                               allocation.installmentId == null
-                                  ? 'تخصيص لمستحق'
-                                  : 'تخصيص لقسط',
+                                  ? context.bilingual(
+                                      'تخصيص لمستحق',
+                                      'Allocation to a charge',
+                                    )
+                                  : context.bilingual(
+                                      'تخصيص لقسط',
+                                      'Allocation to an installment',
+                                    ),
                             ),
-                            trailing: allocation.voidedAt != null
+                            trailing: !repo.canEdit || allocation.voidedAt != null
                                 ? null
                                 : IconButton(
-                                    tooltip: 'إلغاء التخصيص',
+                                    tooltip: context.bilingual(
+                                      'إلغاء التخصيص',
+                                      'Void allocation',
+                                    ),
                                     onPressed: busy
                                         ? null
                                         : () => run(() async {
                                             await financeReasonDialog(
                                               context,
-                                              'إلغاء تخصيص السداد',
+                                              context.bilingual(
+                                                'إلغاء تخصيص السداد',
+                                                'Void payment allocation',
+                                              ),
                                               (reason) => repo.voidAllocation(
                                                 allocation.id,
                                                 reason,
@@ -444,14 +597,17 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                           ),
                         )
                         .toList(),
-                    'لا توجد تخصيصات. الدفعة غير المخصصة لا تُسدد قسطًا بعينه.',
+                    context.bilingual(
+                      'لا توجد تخصيصات. الدفعة غير المخصصة لا تُسدد قسطًا بعينه.',
+                      'No allocations. An unallocated payment is not applied to a specific installment.',
+                    ),
                   ),
                   _list(
                     a.receipts
                         .map(
                           (r) => ListTile(
                             title: Text(
-                              'إيصال رقم ${r.number}${r.voidedAt == null ? '' : ' — ملغى'}',
+                              '${context.bilingual('إيصال رقم', 'Receipt no.')} ${r.number}${r.voidedAt == null ? '' : context.bilingual(' — ملغى', ' — voided')}',
                             ),
                             subtitle: Text(financeDate(r.createdAt)),
                             onTap: busy
@@ -460,7 +616,10 @@ class _ClientAccountScreenState extends State<ClientAccountScreen> {
                           ),
                         )
                         .toList(),
-                    'لم تصدر إيصالات. اختر دفعة ثم إصدار إيصال.',
+                    context.bilingual(
+                      'لم تصدر إيصالات. اختر دفعة ثم إصدار إيصال.',
+                      'No receipts issued. Choose a payment to issue a receipt.',
+                    ),
                   ),
                 ],
               ),

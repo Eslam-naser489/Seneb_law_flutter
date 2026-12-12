@@ -70,6 +70,7 @@ class Cases extends Table with LifecycleColumns {
   TextColumn get id => text()();
   TextColumn get clientId => text().references(Clients, #id)();
   TextColumn get caseNumber => text()();
+  DateTimeColumn get appointmentAt => dateTime().nullable()();
   TextColumn get opponentName => text().nullable()();
   TextColumn get status => text().withDefault(const Constant('جارية'))();
   TextColumn get statusCode => text().withDefault(const Constant('ACTIVE'))();
@@ -83,6 +84,7 @@ class Sessions extends Table with LifecycleColumns {
   TextColumn get id => text()();
   TextColumn get caseId => text().references(Cases, #id)();
   DateTimeColumn get sessionDate => dateTime()();
+  BoolColumn get timeSpecified => boolean().withDefault(const Constant(false))();
   TextColumn get courtLocation => text()();
   TextColumn get circleNumber => text().nullable()();
   TextColumn get decision => text().nullable()();
@@ -189,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.connection) : officeCipher = null;
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration {
@@ -209,6 +211,10 @@ class AppDatabase extends _$AppDatabase {
         if (from < 4) await upgradeToFour(this, m);
         if (from < 5) await upgradeToFive(this, m);
         if (from < 6) await upgradeToSix(this, m);
+        if (from < 7) {
+          await m.addColumn(cases, cases.appointmentAt);
+          await m.addColumn(sessions, sessions.timeSpecified);
+        }
       }),
       beforeOpen: (details) async {
         await customStatement('PRAGMA foreign_keys = ON');
@@ -303,10 +309,10 @@ Future<QueryExecutor> _preparedConnection(
     } finally {
       source.close();
     }
-    if (version > 0 && version < 6 && cipher != null) {
+    if (version > 0 && version < 7 && cipher != null) {
       await cipher.export(file, root, Directory(p.join(root.path, "backups")));
     }
-    if (version > 0 && version < 6 && cipher == null) {
+    if (version > 0 && version < 7 && cipher == null) {
       final backup = await BackupService().create(
         databaseFile: file,
         storageRoot: root,

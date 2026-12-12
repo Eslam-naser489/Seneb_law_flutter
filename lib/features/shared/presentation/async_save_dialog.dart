@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'package:flutter/material.dart';
 
 /// ننتظر إزالة النافذة من الشاشة قبل التخلص من متحكمات الحقول.
@@ -41,11 +42,22 @@ class AsyncSaveDialog extends StatefulWidget {
 }
 
 class _AsyncSaveDialogState extends State<AsyncSaveDialog> {
+  final _form = GlobalKey<FormState>();
   bool _saving = false;
   String? _error;
 
   Future<void> _save() async {
     if (_saving) return;
+    final invalid = _form.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
+      setState(() => _error = null);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (invalid.first.mounted) {
+          Scrollable.ensureVisible(invalid.first.context);
+        }
+      });
+      return;
+    }
     final validationError = widget.validate();
     if (validationError != null) {
       setState(() => _error = validationError);
@@ -60,7 +72,9 @@ class _AsyncSaveDialogState extends State<AsyncSaveDialog> {
     try {
       saved = await widget.onSave();
     } catch (error) {
-      message = widget.errorMessage?.call(error);
+      message =
+          widget.errorMessage?.call(error) ??
+          (error is FormatException ? error.message : null);
     }
     if (!mounted) return;
     if (saved) {
@@ -69,7 +83,11 @@ class _AsyncSaveDialogState extends State<AsyncSaveDialog> {
       setState(() {
         _saving = false;
         _error =
-            message ?? 'تعذر الحفظ. احتُفظ بالبيانات المدخلة، حاول مرة أخرى.';
+            message ??
+            context.bilingual(
+              'تعذر الحفظ. احتُفظ بالبيانات المدخلة، حاول مرة أخرى.',
+              'Could not save. Your entries were kept. Try again.',
+            );
       });
     }
   }
@@ -93,7 +111,14 @@ class _AsyncSaveDialogState extends State<AsyncSaveDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AbsorbPointer(absorbing: _saving, child: widget.content),
+            AbsorbPointer(
+              absorbing: _saving,
+              child: Form(
+                key: _form,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                child: widget.content,
+              ),
+            ),
             if (_error != null)
               Padding(
                 padding: const EdgeInsetsDirectional.only(top: 12),
@@ -108,7 +133,7 @@ class _AsyncSaveDialogState extends State<AsyncSaveDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('إلغاء'),
+          child: Text(context.bilingual('إلغاء', 'Cancel')),
         ),
         FilledButton(
           onPressed: _saving ? null : _save,
@@ -121,7 +146,11 @@ class _AsyncSaveDialogState extends State<AsyncSaveDialog> {
                     valueColor: AlwaysStoppedAnimation(Colors.white),
                   ),
                 )
-              : Text(widget.saveLabel),
+              : Text(
+                  widget.saveLabel == 'حفظ'
+                      ? context.bilingual('حفظ', 'Save')
+                      : widget.saveLabel,
+                ),
         ),
       ],
     ),

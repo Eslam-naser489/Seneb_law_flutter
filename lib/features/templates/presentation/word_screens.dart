@@ -1,3 +1,5 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
+import 'package:seneb_law/core/validation/input_rules.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
@@ -9,6 +11,21 @@ import '../../../core/database/database.dart';
 import '../../reports/data/report_sharing.dart';
 import '../domain/docx_engine.dart';
 import '../domain/word_draft.dart';
+
+const _englishWordFields = {
+  'client_name': 'Client name',
+  'client_national_id': 'National ID (sensitive)',
+  'client_phone': 'Client phone',
+  'client_address': 'Client address',
+  'case_number': 'Case number',
+  'opponent_name': 'Opposing party',
+  'lawyer_name': 'Lawyer name',
+};
+
+String _wordFieldLabel(BuildContext context, String key) => context.bilingual(
+  wordFieldLabels[key] ?? key,
+  _englishWordFields[key] ?? key,
+);
 
 class WordLibraryScreen extends StatefulWidget {
   const WordLibraryScreen({super.key, this.clientId, this.caseId});
@@ -24,6 +41,33 @@ class _WordLibraryState extends State<WordLibraryScreen> {
   bool busy = false;
   String filter = '';
   void refresh() => setState(() => data = repo.wordTemplates());
+  Future<void> openCopy(String id) async {
+    setState(() => busy = true);
+    try {
+      final template = await repo.readWordTemplate(id);
+      final result = await NativeShareGateway().handoffWord(
+        template.bytes,
+        'OPEN',
+        () async {
+          await repo.readWordTemplate(id);
+        },
+      );
+      if (result.status != 'OPENED') {
+        throw const TemplateFailure(
+          'تعذر فتح الملف. تأكد من تثبيت برنامج يدعم DOCX.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$e')));
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> import() async {
     setState(() => busy = true);
     try {
@@ -60,11 +104,11 @@ class _WordLibraryState extends State<WordLibraryScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('قوالب Word'),
+      title: Text(context.bilingual('قوالب Word', 'Word templates')),
       actions: [
-        if (repo.isOwner)
+        if (repo.isOwner && repo.canEdit)
           IconButton(
-            tooltip: 'رفع قالب Word',
+            tooltip: context.bilingual('رفع قالب Word', 'Upload Word template'),
             onPressed: busy ? null : import,
             icon: const Icon(Icons.upload_file),
           ),
@@ -72,17 +116,23 @@ class _WordLibraryState extends State<WordLibraryScreen> {
     ),
     body: Column(
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(16),
           child: Text(
-            'حقول القالب مثل {{client_name}}. كل استيراد معدل بالاسم نفسه يحفظ إصدارًا جديدًا. إدارة القوالب لمالك المكتب.',
+            context.bilingual(
+              'يمكن إضافة عقد DOCX عادي. افتح نسخة للتعديل في Word واختر «حفظ باسم» بعد تعديل البنود. يستطيع مالك المكتب رفع الملف المعدّل بنفس اسم القالب لحفظ إصدار جديد.',
+              'You can add a regular DOCX contract. Open a copy in Word and use Save As after editing. The office owner can upload the edited file under the same template name to create a new version.',
+            ),
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: TextField(
-            decoration: const InputDecoration(
-              labelText: 'بحث بالاسم أو التصنيف',
+            decoration: InputDecoration(
+              labelText: context.bilingual(
+                'بحث بالاسم أو التصنيف',
+                'Search by name or category',
+              ),
             ),
             onChanged: (v) => setState(() => filter = v.trim()),
           ),
@@ -99,7 +149,9 @@ class _WordLibraryState extends State<WordLibraryScreen> {
               ),
             ),
             icon: const Icon(Icons.folder_open),
-            label: const Text('المستندات المولدة'),
+            label: Text(
+              context.bilingual('المستندات المولدة', 'Generated documents'),
+            ),
           ),
         Expanded(
           child: FutureBuilder<List<WordTemplate>>(
@@ -109,7 +161,7 @@ class _WordLibraryState extends State<WordLibraryScreen> {
                 return Center(
                   child: TextButton(
                     onPressed: refresh,
-                    child: Text('${s.error}\nإعادة المحاولة'),
+                    child: Text(context.bilingual('${s.error}\nإعادة المحاولة', '${s.error}\nRetry')),
                   ),
                 );
               }
@@ -123,9 +175,12 @@ class _WordLibraryState extends State<WordLibraryScreen> {
                   )
                   .toList();
               if (rows.isEmpty) {
-                return const Center(
+                return Center(
                   child: Text(
-                    'لا توجد قوالب مطابقة. يمكن للمالك رفع قالب Word.',
+                    context.bilingual(
+                      'لا توجد قوالب مطابقة. يمكن للمالك رفع قالب Word.',
+                      'No matching templates. The owner can upload a Word template.',
+                    ),
                   ),
                 );
               }
@@ -134,30 +189,24 @@ class _WordLibraryState extends State<WordLibraryScreen> {
                 itemBuilder: (_, i) {
                   final t = rows[i];
                   return ListTile(
-                    title: Text('${t.name} — إصدار ${t.version}'),
+                    title: Text(context.bilingual('${t.name} — إصدار ${t.version}', '${t.name} — version ${t.version}')),
                     subtitle: Text(
-                      '${t.category} · تم الفحص\n${(jsonDecode(t.fieldsJson) as List).join('، ')}',
+                      context.bilingual(
+                        '${t.category} · تم الفحص\n${(jsonDecode(t.fieldsJson) as List).join('، ')}',
+                        '${t.category} · Reviewed\n${(jsonDecode(t.fieldsJson) as List).join(', ')}',
+                      ),
                     ),
                     isThreeLine: true,
-                    trailing: widget.clientId == null
-                        ? null
-                        : const Icon(Icons.chevron_left),
+                    trailing: IconButton(
+                      tooltip: context.bilingual(
+                        'فتح نسخة للتعديل في Word',
+                        'Open an editable copy in Word',
+                      ),
+                      icon: const Icon(Icons.edit_document),
+                      onPressed: busy ? null : () => openCopy(t.id),
+                    ),
                     onTap: () => widget.clientId == null
-                        ? showDialog<void>(
-                            context: context,
-                            builder: (_) => AlertDialog(
-                              title: Text(t.name),
-                              content: const Text(
-                                'افتح ملف الموكل أو القضية واختر قوالب Word لإنشاء مستند.',
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: const Text('حسنًا'),
-                                ),
-                              ],
-                            ),
-                          )
+                        ? (busy ? null : openCopy(t.id))
                         : Navigator.push(
                             context,
                             MaterialPageRoute<void>(
@@ -193,6 +242,7 @@ class _ImportDialog extends StatefulWidget {
 }
 
 class _ImportState extends State<_ImportDialog> {
+  final form = GlobalKey<FormState>();
   final name = TextEditingController(), category = TextEditingController();
   bool busy = false;
   String? error;
@@ -204,6 +254,7 @@ class _ImportState extends State<_ImportDialog> {
   }
 
   Future<void> save() async {
+    if (!form.currentState!.validate()) return;
     setState(() => busy = true);
     try {
       await widget.repo.importWordTemplate(
@@ -221,38 +272,60 @@ class _ImportState extends State<_ImportDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('فحص وتفعيل القالب'),
+    title: Text(
+      context.bilingual('فحص وتفعيل القالب', 'Review and activate template'),
+    ),
     content: SizedBox(
       width: 460,
       child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: name,
-              decoration: const InputDecoration(labelText: 'اسم القالب'),
-            ),
-            TextField(
-              controller: category,
-              decoration: const InputDecoration(labelText: 'التصنيف'),
-            ),
-            Text('الحقول المطلوبة: ${widget.fields.join('، ')}'),
-            const Text(
-              'تأكد أن القالب لا يحتوي بيانات موكلين حقيقية؛ يظهر للمحامين المخولين في المكتب.',
-            ),
-            if (error != null) Text(error!),
-          ],
+        child: Form(
+          key: form,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                validator: (v) => InputRules.requiredText(v, limit: 120),
+                controller: name,
+                decoration: InputDecoration(
+                  labelText: context.bilingual('اسم القالب', 'Template name'),
+                ),
+              ),
+              TextFormField(
+                validator: (v) => InputRules.requiredText(v, limit: 80),
+                controller: category,
+                decoration: InputDecoration(
+                  labelText: context.bilingual('التصنيف', 'Category'),
+                ),
+              ),
+              Text(
+                widget.fields.isEmpty
+                    ? context.bilingual(
+                        'عقد عادي قابل للتعديل في Word.',
+                        'A regular contract you can edit in Word.',
+                      )
+                    : 'الحقول المطلوبة: ${widget.fields.join('، ')}',
+              ),
+              Text(
+                context.bilingual(
+                  'تأكد أن القالب لا يحتوي بيانات موكلين حقيقية؛ يظهر للمحامين المخولين في المكتب.',
+                  'Check that the template contains no real client data. Authorized lawyers in the office can see it.',
+                ),
+              ),
+              if (error != null) Text(error!),
+            ],
+          ),
         ),
       ),
     ),
     actions: [
       TextButton(
         onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('إلغاء'),
+        child: Text(context.bilingual('إلغاء', 'Cancel')),
       ),
       FilledButton(
         onPressed: busy ? null : save,
-        child: const Text('حفظ القالب'),
+        child: Text(context.bilingual('حفظ القالب', 'Save template')),
       ),
     ],
   );
@@ -300,7 +373,36 @@ class _GenerateState extends State<WordGenerateScreen> {
     super.dispose();
   }
 
+  bool attempted = false;
+  String? fieldError(String key, String value) {
+    if (value.trim().isEmpty) {
+      return context.bilingual('أكمل الحقل المطلوب: ${_wordFieldLabel(context, key)}.', 'Complete the required field: ${_wordFieldLabel(context, key)}.');
+    }
+    if (value.length > 5000 ||
+        RegExp(r'[\x00-\x1f]').hasMatch(value) ||
+        value.contains('{{') ||
+        value.contains('}}')) {
+      return context.bilingual('أدخل نصًا في سطر واحد دون علامات القالب وبحد أقصى ٥٠٠٠ حرف.', 'Enter one line of up to 5,000 characters without template markers.');
+    }
+    return switch (key) {
+      'client_phone' => InputRules.phone(value),
+      'client_national_id' => InputRules.nationalId(value),
+      'client_name' ||
+      'opponent_name' ||
+      'lawyer_name' => InputRules.name(value),
+      'case_number' => InputRules.caseNumber(value),
+      _ => null,
+    };
+  }
+
   Future<void> generate() async {
+    setState(() {
+      attempted = true;
+      error = null;
+    });
+    if (fields.entries.any((e) => fieldError(e.key, e.value.text) != null)) {
+      return;
+    }
     setState(() => busy = true);
     try {
       final draft = await repo.prepareWord(
@@ -329,7 +431,11 @@ class _GenerateState extends State<WordGenerateScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('مراجعة بيانات المستند')),
+    appBar: AppBar(
+      title: Text(
+        context.bilingual('مراجعة بيانات المستند', 'Review document data'),
+      ),
+    ),
     body: FutureBuilder<WordContext>(
       future: data,
       builder: (context, s) {
@@ -342,11 +448,14 @@ class _GenerateState extends State<WordGenerateScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 Text(
-                  '${s.data!.template.name} — إصدار ${s.data!.template.version}',
+                  context.bilingual('${s.data!.template.name} — إصدار ${s.data!.template.version}', '${s.data!.template.name} — version ${s.data!.template.version}'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-                const Text(
-                  'هذه مراجعة بيانات وليست معاينة لتنسيق Word. التعديلات تخص هذا المستند فقط ولا تغيّر ملف الموكل أو القضية.',
+                Text(
+                  context.bilingual(
+                    'هذه مراجعة بيانات وليست معاينة لتنسيق Word. التعديلات تخص هذا المستند فقط ولا تغيّر ملف الموكل أو القضية.',
+                    'Review the data here and open Word to check the layout. Edits apply only to this document.',
+                  ),
                 ),
                 for (final e in fields.entries)
                   Padding(
@@ -355,11 +464,19 @@ class _GenerateState extends State<WordGenerateScreen> {
                       controller: e.value,
                       enabled: !busy,
                       decoration: InputDecoration(
-                        labelText:
-                            wordFieldLabels[e.key] ?? 'حقل إضافي: ${e.key}',
+                        labelText: _wordFieldLabel(context, e.key),
+                        errorText: attempted
+                            ? fieldError(e.key, e.value.text)
+                            : null,
                         helperText: e.value.text == s.data!.values[e.key]
-                            ? 'من المصدر أو قيمة فارغة'
-                            : 'تعديل لهذا المستند فقط',
+                            ? context.bilingual(
+                                'من المصدر أو قيمة فارغة',
+                                'Source value or blank',
+                              )
+                            : context.bilingual(
+                                'تعديل لهذا المستند فقط',
+                                'Override for this document only',
+                              ),
                       ),
                       onChanged: (_) => setState(() {
                         reviewed = false;
@@ -374,14 +491,29 @@ class _GenerateState extends State<WordGenerateScreen> {
                     onChanged: busy
                         ? null
                         : (v) => setState(() => sensitive = v ?? false),
-                    title: const Text('راجعت الرقم القومي وأوافق على إدراجه'),
+                    title: Text(
+                      context.bilingual(
+                        'راجعت الرقم القومي وأوافق على إدراجه',
+                        'I reviewed the national ID and agree to include it',
+                      ),
+                    ),
                   ),
                 CheckboxListTile(
                   value: reviewed,
                   onChanged: busy
                       ? null
                       : (v) => setState(() => reviewed = v ?? false),
-                  title: const Text('راجعت جميع البيانات والحقول المطلوبة'),
+                  title: Text(
+                    fields.isEmpty
+                        ? context.bilingual(
+                            'أوافق على إنشاء نسخة من العقد',
+                            'I agree to create a copy of the contract',
+                          )
+                        : context.bilingual(
+                            'راجعت جميع البيانات والحقول المطلوبة',
+                            'I reviewed the data and all required fields',
+                          ),
+                  ),
                 ),
                 if (error != null)
                   Text(
@@ -392,7 +524,14 @@ class _GenerateState extends State<WordGenerateScreen> {
                   ),
                 FilledButton(
                   onPressed: busy || !reviewed ? null : generate,
-                  child: Text(busy ? 'جارٍ الحفظ…' : 'إنشاء المستند وحفظه'),
+                  child: Text(
+                    busy
+                        ? context.bilingual('جارٍ الحفظ…', 'Saving…')
+                        : context.bilingual(
+                            'إنشاء المستند وحفظه',
+                            'Create and save document',
+                          ),
+                  ),
                 ),
               ],
             ),
@@ -419,16 +558,23 @@ class _HistoryState extends State<WordHistoryScreen> {
       );
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('المستندات المولدة')),
+    appBar: AppBar(
+      title: Text(
+        context.bilingual('المستندات المولدة', 'Generated documents'),
+      ),
+    ),
     body: FutureBuilder<List<WordDocument>>(
       future: data,
       builder: (context, s) {
         if (s.hasError) return Center(child: Text('${s.error}'));
         if (!s.hasData) return const Center(child: CircularProgressIndicator());
         if (s.data!.isEmpty) {
-          return const Center(
+          return Center(
             child: Text(
-              'لم تُنشأ مستندات بعد. اختر قالب Word من ملف الموكل أو القضية.',
+              context.bilingual(
+                'لم تُنشأ مستندات بعد. اختر قالب Word من ملف الموكل أو القضية.',
+                'No documents yet. Choose a Word template from a client or case profile.',
+              ),
             ),
           );
         }
@@ -473,20 +619,26 @@ class _DocumentState extends State<WordDocumentScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('مراجعة الخصوصية'),
+        title: Text(context.bilingual('مراجعة الخصوصية', 'Privacy review')),
         content: Text(
           channel == 'NATIVE'
-              ? 'تأكد من المستلم وموافقته قبل مشاركة البيانات الحساسة. فتح تطبيق المشاركة ليس إثبات إرسال.'
-              : 'ستخرج نسخة إلى البرنامج المختار أو مكان الحفظ. التعديلات الخارجية لا تغيّر النسخة المحفوظة في المكتب.',
+              ? context.bilingual(
+                  'تأكد من المستلم وموافقته قبل مشاركة البيانات الحساسة. فتح تطبيق المشاركة ليس إثبات إرسال.',
+                  'Verify the recipient and their consent before sharing sensitive data. Opening a sharing app does not confirm delivery.',
+                )
+              : context.bilingual(
+                  'ستخرج نسخة إلى البرنامج المختار أو مكان الحفظ. التعديلات الخارجية لا تغيّر النسخة المحفوظة في المكتب.',
+                  'A copy is sent to the selected app or save location. Edits to that copy do not change the office record.',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text('إلغاء'),
+            child: Text(context.bilingual('إلغاء', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('متابعة'),
+            child: Text(context.bilingual('متابعة', 'Continue')),
           ),
         ],
       ),
@@ -516,7 +668,7 @@ class _DocumentState extends State<WordDocumentScreen> {
           await repo.finishWordHandoff(id, 'FAILED');
         } catch (_) {}
       }
-      if (mounted) setState(() => message = 'تعذر الإجراء: $e');
+      if (mounted) setState(() => message = context.bilingual('تعذر الإجراء: $e', 'Could not complete the action: $e'));
     } finally {
       if (mounted) {
         setState(() {
@@ -539,7 +691,14 @@ class _DocumentState extends State<WordDocumentScreen> {
       s;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('مراجعة المستند ومشاركته')),
+    appBar: AppBar(
+      title: Text(
+        context.bilingual(
+          'مراجعة المستند ومشاركته',
+          'Review and share document',
+        ),
+      ),
+    ),
     body: FutureBuilder<WordDocument>(
       future: data,
       builder: (context, s) {
@@ -550,12 +709,15 @@ class _DocumentState extends State<WordDocumentScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(d.title, style: Theme.of(context).textTheme.headlineSmall),
-            const Text(
-              'افتح النسخة الأصلية للمراجعة في Word أو برنامج متوافق. هذه الشاشة تعرض البيانات ولا تعرض تنسيق الصفحات. احفظ الملف للإرفاق اليدوي عند غياب تطبيق مشاركة. تحويل PDF اختياري خارج التطبيق.',
+            Text(
+              context.bilingual(
+                'افتح النسخة الأصلية للمراجعة في Word أو برنامج متوافق. هذه الشاشة تعرض البيانات ولا تعرض تنسيق الصفحات. احفظ الملف للإرفاق اليدوي عند غياب تطبيق مشاركة. تحويل PDF اختياري خارج التطبيق.',
+                'Open the original in Word or a compatible app to review the layout. Save the file to attach it manually if sharing is unavailable. You can convert it to PDF outside the app.',
+              ),
             ),
             for (final e in (jsonDecode(d.inputJson) as Map).entries)
               ListTile(
-                title: Text(wordFieldLabels[e.key] ?? e.key.toString()),
+                title: Text(_wordFieldLabel(context, e.key.toString())),
                 subtitle: Text(e.value.toString()),
               ),
             Wrap(
@@ -563,11 +725,16 @@ class _DocumentState extends State<WordDocumentScreen> {
               children: [
                 OutlinedButton(
                   onPressed: busy ? null : () => handoff(d, 'OPEN'),
-                  child: const Text('فتح المستند للمراجعة'),
+                  child: Text(
+                    context.bilingual(
+                      'فتح المستند للمراجعة',
+                      'Open document for review',
+                    ),
+                  ),
                 ),
                 OutlinedButton(
                   onPressed: busy ? null : () => handoff(d, 'SAVE'),
-                  child: const Text('حفظ DOCX'),
+                  child: Text(context.bilingual('حفظ DOCX', 'Save DOCX')),
                 ),
               ],
             ),
@@ -576,17 +743,27 @@ class _DocumentState extends State<WordDocumentScreen> {
               onChanged: busy
                   ? null
                   : (v) => setState(() => reviewed = v ?? false),
-              title: const Text(
-                'راجعت النسخة الأصلية ومحتواها وتنسيقها قبل المشاركة',
+              title: Text(
+                context.bilingual(
+                  'راجعت النسخة الأصلية ومحتواها وتنسيقها قبل المشاركة',
+                  'I reviewed the original document and its layout before sharing',
+                ),
               ),
             ),
             FilledButton(
               onPressed: busy || !reviewed ? null : () => handoff(d, 'NATIVE'),
-              child: const Text('مشاركة المستند'),
+              child: Text(
+                context.bilingual('مشاركة المستند', 'Share document'),
+              ),
             ),
             if (message != null) Text(message!),
             const Divider(),
-            const Text('سجل الفتح والحفظ والمشاركة'),
+            Text(
+              context.bilingual(
+                'سجل الفتح والحفظ والمشاركة',
+                'Open, save and share history',
+              ),
+            ),
             FutureBuilder<List<WordShareAttempt>>(
               future: attempts,
               builder: (context, a) => Column(

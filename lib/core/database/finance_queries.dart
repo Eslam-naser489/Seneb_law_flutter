@@ -47,12 +47,58 @@ extension FinanceWorkspace on ScopedAppRepository {
       );
     }),
   );
-  Future<void> enableInstallmentNotifications(bool enabled) => _write(
-    () => _db.transaction(() async {
+  String get _notificationKey => isOwner
+      ? 'installment_notifications'
+      : 'installment_notifications:${staff.id}';
+
+  Future<List<Installment>> reminderInstallments() => _read(() async {
+    if (!canReadFinance) return <Installment>[];
+    final charges = _db.selectOnly(_db.clientLedgerEntries)
+      ..addColumns([_db.clientLedgerEntries.id])
+      ..where(_clientScope(_db.clientLedgerEntries.clientId));
+    return (_db.select(_db.installments)..where(
+      (t) => t.voidedAt.isNull() & t.chargeId.isInQuery(charges),
+    )).get();
+  });
+
+  Future<bool> installmentNotificationsEnabled() => _read(() async {
+    final setting = await (_db.select(_db.appSettings)..where(
+      (t) => t.key.equals(_notificationKey) & t.deletedAt.isNull(),
+    )).getSingleOrNull();
+    return setting?.valueJson == 'true';
+  });
+
+  Future<List<ClientLedgerEntry>> datedReminderCharges() => _read(() async {
+    if (!canReadFinance) return <ClientLedgerEntry>[];
+    final entries = await (_db.select(_db.clientLedgerEntries)..where(
+      (e) => _clientScope(e.clientId) & e.voidedAt.isNull() & e.dueAt.isNotNull(),
+    )).get();
+    return entries.where(isCharge).toList();
+  });
+
+  Future<int> notificationTone() => _read(() async {
+    final setting = await (_db.select(_db.appSettings)..where(
+      (t) => t.key.equals('notification_tone:${staff.id}') & t.deletedAt.isNull(),
+    )).getSingleOrNull();
+    final tone = int.tryParse(setting?.valueJson ?? '') ?? 0;
+    return tone >= 0 && tone <= 3 ? tone : 0;
+  });
+
+  Future<void> setNotificationTone(int tone) {
+    RangeError.checkValueInInterval(tone, 0, 3, 'tone');
+    return _saveNotificationSetting('notification_tone:${staff.id}', '$tone', 'اختيار نغمة الإشعار');
+  }
+
+  Future<void> enableInstallmentNotifications(bool enabled) =>
+      _saveNotificationSetting(_notificationKey, '$enabled', enabled ? 'تفعيل تذكيرات المواعيد' : 'إيقاف تذكيرات المواعيد');
+
+  Future<void> _saveNotificationSetting(String key, String value, String reason) =>
+    _access._base._writes.run(() => _db.transaction(() async {
+      await _access._validate(session);
       final existing =
           await (_db.select(_db.appSettings)..where(
                 (t) =>
-                    t.key.equals('installment_notifications') &
+                    t.key.equals(key) &
                     t.deletedAt.isNull(),
               ))
               .getSingleOrNull();
@@ -62,8 +108,8 @@ extension FinanceWorkspace on ScopedAppRepository {
           .insertOnConflictUpdate(
             AppSettingsCompanion.insert(
               id: id,
-              key: 'installment_notifications',
-              valueJson: enabled ? 'true' : 'false',
+              key: key,
+              valueJson: value,
               createdAt: existing == null
                   ? const Value.absent()
                   : Value(existing.createdAt),
@@ -74,15 +120,14 @@ extension FinanceWorkspace on ScopedAppRepository {
       await recordChange(
         _db,
         entityType: 'SETTINGS',
+        actorId: staff.id,
         entityId: id,
         action: 'NOTIFICATIONS',
-        reason: enabled ? 'تفعيل تذكيرات الأقساط' : 'إيقاف تذكيرات الأقساط',
-        before: {'enabled': existing?.valueJson == 'true'},
-        after: {'enabled': enabled},
+        reason: reason,
+        before: key == _notificationKey ? {'enabled': existing?.valueJson == 'true'} : {'tone': existing?.valueJson},
+        after: key == _notificationKey ? {'enabled': value == 'true'} : {'tone': value},
       );
-    }),
-    owner: true,
-  );
+    }));
   Future<void> _financeClient(String clientId, {String? caseId}) async {
     if (!canReadFinance) _deny();
     await _needClient(clientId);
@@ -1042,7 +1087,10 @@ extension FinanceWorkspace on ScopedAppRepository {
               ..where(
                 (t) => t.entityType.equals(entityType) & t.entityId.equals(id),
               )
-              ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+              ..orderBy([
+                (t) => OrderingTerm.desc(t.createdAt),
+                (t) => OrderingTerm.desc(const CustomExpression<int>('rowid')),
+              ]))
             .get();
       });
 }

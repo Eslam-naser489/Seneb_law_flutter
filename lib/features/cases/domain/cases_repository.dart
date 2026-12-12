@@ -10,6 +10,7 @@ abstract interface class CasesRepository {
     required String clientId,
     required String caseNumber,
     String? opponentName,
+    DateTime? appointmentAt,
   });
 
   Future<List<CaseWithClient>> getCasesWithClients();

@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,7 +35,15 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(workspaceError(e) ?? 'تعذر فتح التقرير.')),
+          SnackBar(
+            content: Text(
+              workspaceError(e) ??
+                  context.bilingual(
+                    'تعذر فتح التقرير.',
+                    'Could not open the report.',
+                  ),
+            ),
+          ),
         );
       }
     }
@@ -47,7 +56,9 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('سجل محاولات المشاركة'),
+          title: Text(
+            context.bilingual('سجل محاولات المشاركة', 'Sharing attempts'),
+          ),
           content: SizedBox(
             width: 560,
             child: SingleChildScrollView(
@@ -55,45 +66,69 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (attempts.isEmpty)
-                    const Text('لم تُسجل محاولات مشاركة؛ التقرير محفوظ فقط.'),
+                    Text(
+                      context.bilingual(
+                        'لم تُسجل محاولات مشاركة؛ التقرير محفوظ فقط.',
+                        'The report is saved. No sharing attempts have been recorded.',
+                      ),
+                    ),
                   for (final a in attempts)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: Text(
                         a.userConfirmedSentAt == null
                             ? shareStatusLabels[a.status]!
-                            : 'أكد المستخدم الإرسال؛ الوصول غير مؤكد',
+                            : context.bilingual(
+                                'أكد المستخدم الإرسال؛ الوصول غير مؤكد',
+                                'Sending was confirmed by the user. Delivery is unverified.',
+                              ),
                       ),
                       subtitle: Text(
-                        '${reportDate(a.createdAt)} ${a.createdAt.hour}:${a.createdAt.minute.toString().padLeft(2, '0')}\n${_channel(a.channel)} · ${a.format}\n${a.recipientSnapshot.isEmpty ? 'المستلم يختاره المستخدم خارجيًا' : a.recipientSnapshot}${a.actualTarget == null ? '' : '\nالوجهة التي أبلغ بها النظام: ${a.actualTarget}'}',
+                        '${reportDate(a.createdAt)} ${a.createdAt.hour}:${a.createdAt.minute.toString().padLeft(2, '0')}\n${_channel(context, a.channel)} · ${a.format}\n${a.recipientSnapshot.isEmpty ? context.bilingual('المستلم يختاره المستخدم خارجيًا', 'Recipient is selected externally by the user') : a.recipientSnapshot}${a.actualTarget == null ? '' : '\n${context.bilingual('الوجهة التي أبلغ بها النظام', 'System-reported destination')}: ${a.actualTarget}'}',
                       ),
                       trailing:
                           a.actorId == repo.staff.id &&
                               a.userConfirmedSentAt == null &&
                               ['OPENED', 'UNAVAILABLE'].contains(a.status)
                           ? IconButton(
-                              tooltip: 'تأكيد الإرسال يدويًا',
+                              tooltip: context.bilingual(
+                                'تأكيد الإرسال يدويًا',
+                                'Confirm sending manually',
+                              ),
                               icon: const Icon(Icons.task_alt),
                               onPressed: () async {
                                 final confirmed = await showDialog<bool>(
                                   context: ctx,
                                   builder: (confirm) => AlertDialog(
-                                    title: const Text(
-                                      'هل أرسلت المستند بنفسك؟',
+                                    title: Text(
+                                      context.bilingual(
+                                        'هل أرسلت المستند بنفسك؟',
+                                        'Did you send the document yourself?',
+                                      ),
                                     ),
-                                    content: const Text(
-                                      'هذا إقرار منك بالإرسال، ولا يثبت وصول المستند أو قراءته.',
+                                    content: Text(
+                                      context.bilingual(
+                                        'هذا إقرار منك بالإرسال، ولا يثبت وصول المستند أو قراءته.',
+                                        'This records your confirmation that you sent the document. Delivery and reading remain unverified.',
+                                      ),
                                     ),
                                     actions: [
                                       TextButton(
                                         onPressed: () =>
                                             Navigator.pop(confirm, false),
-                                        child: const Text('رجوع'),
+                                        child: Text(
+                                          context.bilingual('رجوع', 'Back'),
+                                        ),
                                       ),
                                       FilledButton(
                                         onPressed: () =>
                                             Navigator.pop(confirm, true),
-                                        child: const Text('نعم، أرسلته'),
+                                        child: Text(
+                                          context.bilingual(
+                                            'نعم، أرسلته',
+                                            'Yes, I sent it',
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -105,8 +140,13 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen> {
                                 } catch (_) {
                                   if (ctx.mounted) {
                                     ScaffoldMessenger.of(ctx).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('تعذر تسجيل التأكيد.'),
+                                      SnackBar(
+                                        content: Text(
+                                          ctx.bilingual(
+                                            'تعذر تسجيل التأكيد.',
+                                            'Could not record confirmation.',
+                                          ),
+                                        ),
                                       ),
                                     );
                                   }
@@ -122,7 +162,7 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إغلاق'),
+              child: Text(context.bilingual('إغلاق', 'Close')),
             ),
           ],
         ),
@@ -131,14 +171,20 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(workspaceError(e) ?? 'تعذر تحميل سجل المشاركة.'),
+            content: Text(
+              workspaceError(e) ??
+                  context.bilingual(
+                    'تعذر تحميل سجل المشاركة.',
+                    'Could not load sharing history.',
+                  ),
+            ),
           ),
         );
       }
     }
   }
 
-  String _channel(String c) =>
+  String _channel(BuildContext context, String c) => context.bilingual(
       const {
         'NATIVE': 'نافذة المشاركة',
         'WHATSAPP': 'واتساب مباشر',
@@ -146,16 +192,38 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen> {
         'SAVE': 'حفظ ملف',
         'COPY': 'نسخ نص',
         'PRINT': 'طباعة',
-      }[c] ??
-      c;
+      }[c] ?? c,
+      const {
+        'NATIVE': 'Share sheet',
+        'WHATSAPP': 'Direct WhatsApp',
+        'WHATSAPP_WEB': 'WhatsApp Web',
+        'SAVE': 'Save file',
+        'COPY': 'Copy text',
+        'PRINT': 'Print',
+      }[c] ?? c,
+    );
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('التقارير وسجل المشاركة')),
+    appBar: AppBar(
+      title: Text(
+        context.bilingual(
+          'التقارير وسجل المشاركة',
+          'Reports and sharing history',
+        ),
+      ),
+    ),
     body: WorkspaceLoad(
       future: data,
       retry: () => setState(() => data = load()),
       buildData: (rows) => rows.isEmpty
-          ? const Center(child: Text('لم تُحفظ تقارير بعد.'))
+          ? Center(
+              child: Text(
+                context.bilingual(
+                  'لم تُحفظ تقارير بعد.',
+                  'No saved reports yet.',
+                ),
+              ),
+            )
           : ListView.builder(
               itemCount: rows.length,
               itemBuilder: (_, i) {
@@ -165,11 +233,17 @@ class _ReportHistoryScreenState extends State<ReportHistoryScreen> {
                   leading: const Icon(Icons.article_outlined),
                   title: Text(s['title'] as String),
                   subtitle: Text(
-                    '${reportDate(r.createdAt)} · ${s['lawyerName']}\nمحفوظ${r.includesFinance ? ' · يتضمن بيانات مالية' : ''}',
+                    context.bilingual(
+                      '${reportDate(r.createdAt)} · ${s['lawyerName']}\nمحفوظ${r.includesFinance ? ' · يتضمن بيانات مالية' : ''}',
+                      '${reportDate(r.createdAt)} · ${s['lawyerName']}\nSaved${r.includesFinance ? ' · includes financial data' : ''}',
+                    ),
                   ),
                   onTap: () => open(r),
                   trailing: IconButton(
-                    tooltip: 'سجل المشاركة',
+                    tooltip: context.bilingual(
+                      'سجل المشاركة',
+                      'Sharing history',
+                    ),
                     icon: const Icon(Icons.history),
                     onPressed: () => history(r),
                   ),

@@ -7,7 +7,9 @@ import 'package:seneb_law/core/database/app_repository.dart';
 import 'package:seneb_law/core/database/database.dart';
 import 'package:seneb_law/features/finance/domain/finance_models.dart';
 import 'package:seneb_law/features/finance/data/finance_pdf.dart';
-import 'package:seneb_law/features/finance/data/installment_reminders.dart';
+import 'package:seneb_law/core/notifications/app_reminders.dart';
+import 'package:seneb_law/features/subscription/subscription_controller.dart';
+import 'package:seneb_law/features/subscription/subscription_service.dart';
 import 'package:seneb_law/features/lawyers/domain/office_models.dart';
 
 void main() {
@@ -54,6 +56,79 @@ void main() {
     ),
     operationKey: key ?? 'op-${sequence++}',
   );
+
+  test('notification preference persists when enabled and disabled', () async {
+    expect(await repo.installmentNotificationsEnabled(), isFalse);
+    await repo.enableInstallmentNotifications(true);
+    final reopened = access.workspace(access.session!);
+    expect(await reopened.installmentNotificationsEnabled(), isTrue);
+    await reopened.enableInstallmentNotifications(false);
+    expect(await repo.installmentNotificationsEnabled(), isFalse);
+  });
+
+  test('appointment reminders include hearing dates and unpaid dated fees', () async {
+    final hearing = DateTime(2027, 2, 8);
+    final due = DateTime(2027, 2, 10);
+    await repo.addSession(caseId: caseId, sessionDate: hearing, courtLocation: 'محكمة');
+    await post('FEE', 1000, due: due);
+    await post('FEE', 2000);
+    expect(await repo.upcomingHearingDates(hearing), [hearing]);
+    expect(await repo.upcomingHearingDates(due), isEmpty);
+    expect(chargeReminderDates(await repo.datedReminderCharges(), [], []), [due]);
+  });
+
+  test('changing or removing appointments updates the reminder source', () async {
+    final day = DateTime(2027, 1, 10);
+    final first = DateTime(2027, 1, 10, 11, 30);
+    final later = DateTime(2027, 1, 12, 14, 45);
+    final id = await repo.addCase(clientId: client, caseNumber: '42/2027', appointmentAt: first);
+    await repo.addSession(caseId: id, sessionDate: first, courtLocation: 'محكمة');
+    expect(await repo.upcomingCaseDates(day), [first]);
+    await repo.setCaseAppointment(id, first, later);
+    await repo.setHearingAppointment((await repo.getCaseSessions(id)).single, later);
+    expect(await repo.upcomingCaseDates(day), [later]);
+    expect(await repo.upcomingHearingDates(day), [later]);
+    await repo.setCaseAppointment(id, later, null);
+    expect(await repo.upcomingCaseDates(day), isEmpty);
+  });
+
+  test('trainee can manage personal reminders independently of the owner', () async {
+    final trainee = await repo.saveStaff(
+      const StaffInput(name: 'متدرب', role: OfficeRole.trainee),
+      initialPin: '671293',
+    );
+    await access.signIn(trainee, '671293');
+    await access.changeTemporaryPin(access.session!, '906245');
+    await access.signIn(trainee, '906245');
+    final workspace = access.workspace(access.session!);
+    expect(await workspace.notificationTone(), 0);
+    await workspace.setNotificationTone(2);
+    expect(await access.workspace(access.session!).notificationTone(), 2);
+    await workspace.enableInstallmentNotifications(true);
+    expect(await workspace.installmentNotificationsEnabled(), isTrue);
+    expect(await workspace.reminderInstallments(), isEmpty);
+    await access.signIn(ownerId, '481637');
+    expect(await access.workspace(access.session!).installmentNotificationsEnabled(), isFalse);
+    expect(await access.workspace(access.session!).notificationTone(), 0);
+    await expectLater(workspace.enableInstallmentNotifications(false), throwsA(isA<OfficeFailure>()));
+  });
+
+  test('unsubscribed owner can read ledger but cannot post or add clients', () async {
+    final dir = await Directory.systemTemp.createTemp('seneb-entitlement');
+    final service = SubscriptionService(directory: dir, enabled: true);
+    final controller = SubscriptionController(service: service, staffId: ownerId);
+    try {
+      await controller.start();
+      expect(repo.canEdit, isFalse);
+      expect((await repo.clientAccount(client)).entries, isEmpty);
+      await expectLater(post('PAYMENT', 100), throwsA(isA<OfficeFailure>()));
+      await expectLater(repo.addClient(name: 'blocked'), throwsA(isA<OfficeFailure>()));
+    } finally {
+      controller.dispose();
+      service.close();
+      await dir.delete(recursive: true);
+    }
+  });
 
   test(
     'advance, client costs, discounts, refunds and signed corrections balance independently of office cash',
@@ -224,7 +299,7 @@ void main() {
       );
       final events = await repo.financialHistory('LEDGER', id);
       expect(events.every((e) => e.actorId == ownerId), isTrue);
-      expect(events.last.beforeJson, isNotNull);
+      expect(events.first.beforeJson, isNotNull);
     },
   );
 

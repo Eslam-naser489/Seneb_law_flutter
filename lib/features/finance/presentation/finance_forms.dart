@@ -1,3 +1,6 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
+import '../../../core/validation/input_rules.dart';
+import '../../../core/security/pin_hasher.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -8,14 +11,105 @@ import '../../shared/presentation/async_save_dialog.dart';
 import '../../shared/presentation/workspace_load.dart';
 import '../domain/finance_models.dart';
 
+part 'finance_date_field.dart';
+part 'installment_editor.dart';
+
 String financeDate(DateTime value) =>
     '${value.year}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
 DateTime parseFinanceDate(String text) {
-  final date = DateTime.tryParse(text.trim());
+  text = PinHasher.normalize(text.trim());
+  final date = DateTime.tryParse(text);
   if (date == null || financeDate(date) != text.trim()) {
     throw const FormatException('أدخل التاريخ بصيغة YYYY-MM-DD.');
   }
   return date;
+}
+
+String? financeDateError(String? value, {bool optional = false}) {
+  if (optional && (value ?? '').trim().isEmpty) return null;
+  try {
+    parseFinanceDate(value ?? '');
+    return null;
+  } on FormatException {
+    return 'أدخل تاريخًا صحيحًا بصيغة سنة-شهر-يوم، مثل ٢٠٢٦-٠٣-١٥.';
+  }
+}
+
+String? _reminderError(String? text) {
+  final days = InputRules.integer(text);
+  return days == null || days > 30
+      ? 'أدخل عددًا صحيحًا من ٠ إلى ٣٠ يومًا.'
+      : null;
+}
+
+const _financeFormLabels = <String, String>{
+  'سبب التغيير': 'Reason for change',
+  'إضافة حركة لحساب الموكل': 'Add client transaction',
+  'تصحيح حركة مالية': 'Correct transaction',
+  'المبلغ بالجنيه؛ التسوية تقبل السالب':
+      'Amount (EGP; adjustments can be negative)',
+  'البيان': 'Description',
+  'تاريخ الحركة': 'Transaction date',
+  'تاريخ الاستحقاق الاختياري': 'Due date (optional)',
+  'سبب التصحيح': 'Reason for correction',
+  'المحامي المنسوب إليه التحصيل': 'Lawyer credited with collection',
+  'نوع الحركة': 'Transaction type',
+  'القضية': 'Case',
+  'طريقة الدفع': 'Payment method',
+  'إعادة جدولة القسط': 'Reschedule installment',
+  'الاسم': 'Name',
+  'الاستحقاق': 'Due date',
+  'التذكير قبل الاستحقاق بالأيام': 'Days before due date to remind',
+  'اتفاق أتعاب': 'Fee agreement',
+  'الإجمالي أو سعر الساعة بالجنيه': 'Total or hourly rate (EGP)',
+  'شروط الاتفاق': 'Agreement terms',
+  'نوع الاتفاق': 'Agreement type',
+  'تخصيص دفعة أو خصم': 'Allocate a payment or discount',
+  'المبلغ بالجنيه': 'Amount (EGP)',
+  'سبب التخصيص': 'Reason for allocation',
+  'الدفعة أو الرصيد': 'Payment or credit',
+  'المستحق': 'Charge',
+  'القسط': 'Installment',
+  'مصروف مكتب مستقل': 'Office expense',
+  'تصحيح مصروف مكتب': 'Correct office expense',
+  'الفئة (إيجار، رواتب، ...)': 'Category (rent, salaries, etc.)',
+  'التاريخ': 'Date',
+  'سبب التسجيل أو التصحيح': 'Reason for recording or correcting',
+  'فترة كشف الحساب': 'Statement period',
+  'من (اختياري)': 'From (optional)',
+  'حتى': 'Through',
+  'معاينة': 'Preview',
+  'إثبات عمل بالساعة': 'Record hourly work',
+  'دقائق العمل': 'Minutes worked',
+  'وصف العمل': 'Description of work',
+};
+
+String _financeLabel(BuildContext context, String text) =>
+    context.bilingual(text, _financeFormLabels[text] ?? text);
+
+const _financeKindsEnglish = {
+  'FEE': 'Fee due',
+  'PAYMENT': 'Payment received',
+  'EXPENSE_ADVANCE': 'Expense paid for client',
+  'DISCOUNT': 'Discount',
+  'REFUND': 'Client refund',
+  'ADJUSTMENT': 'Adjustment',
+  'CASH': 'Cash',
+  'BANK': 'Bank transfer',
+  'INSTAPAY': 'InstaPay',
+  'CHEQUE': 'Cleared cheque',
+  'FIXED': 'Fixed fee',
+  'HOURLY': 'Hourly',
+  'MILESTONE': 'Milestone-based',
+};
+
+String financeKindLabel(
+  BuildContext context,
+  Map<String, String> labels,
+  String key,
+) {
+  final label = labels[key] ?? key;
+  return context.bilingual(label, _financeKindsEnglish[key] ?? label);
 }
 
 Widget financeChoice(
@@ -23,38 +117,49 @@ Widget financeChoice(
   String value,
   Map<String, String> choices,
   ValueChanged<String> update,
-) => DropdownButtonFormField<String>(
-  key: ValueKey('$label/$value'),
-  initialValue: value,
-  isExpanded: true,
-  decoration: InputDecoration(labelText: label),
-  items: choices.entries
-      .map(
-        (e) => DropdownMenuItem(
-          value: e.key,
-          child: Text(e.value, overflow: TextOverflow.ellipsis),
-        ),
-      )
-      .toList(),
-  onChanged: (value) {
-    if (value != null) update(value);
-  },
+) => Builder(
+  builder: (context) => DropdownButtonFormField<String>(
+    key: ValueKey('$label/$value'),
+    initialValue: value,
+    isExpanded: true,
+    decoration: InputDecoration(labelText: _financeLabel(context, label)),
+    items: choices.entries
+        .map(
+          (e) => DropdownMenuItem(
+            value: e.key,
+            child: Text(
+              identical(choices, ledgerLabels) ||
+                      identical(choices, agreementLabels) ||
+                      identical(choices, methodLabels)
+                  ? financeKindLabel(context, choices, e.key)
+                  : e.value,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        )
+        .toList(),
+    onChanged: (value) {
+      if (value != null) update(value);
+    },
+  ),
 );
 
 Future<bool> financeForm(
   BuildContext context, {
   required String title,
   required Map<String, TextEditingController> fields,
+  Map<TextEditingController, FormFieldValidator<String>> validators = const {},
   Widget? extra,
+  Widget? footer,
   Set<String> multilineFields = const {},
   required Future<void> Function() save,
   String saveLabel = 'حفظ',
 }) async =>
     await showAsyncSaveDialog(
       context: context,
-      builder: (_) => AsyncSaveDialog(
-        title: title,
-        saveLabel: saveLabel,
+      builder: (context) => AsyncSaveDialog(
+        title: _financeLabel(context, title),
+        saveLabel: _financeLabel(context, saveLabel),
         content: SizedBox(
           width: 520,
           child: Column(
@@ -64,13 +169,38 @@ Future<bool> financeForm(
               for (final f in fields.entries)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(bottom: 10),
-                  child: TextField(
-                    controller: f.value,
-                    minLines: multilineFields.contains(f.key) ? 3 : 1,
-                    maxLines: multilineFields.contains(f.key) ? 6 : 1,
-                    decoration: InputDecoration(labelText: f.key),
-                  ),
+                  child:
+                      f.key.contains('YYYY-MM-DD') &&
+                          !multilineFields.contains(f.key)
+                      ? _FinanceDateField(
+                          label: _financeLabel(
+                            context,
+                            f.key
+                                .replaceAll(' YYYY-MM-DD', '')
+                                .replaceAll(
+                                  '؛ اتركه فارغًا للبداية',
+                                  ' (اختياري)',
+                                ),
+                          ),
+                          optional:
+                              f.key.contains('اختياري') ||
+                              f.key.contains('اتركه فارغًا'),
+                          controller: f.value,
+                          validator: validators[f.value],
+                        )
+                      : TextFormField(
+                          validator:
+                              validators[f.value] ??
+                              (v) => InputRules.requiredText(v, limit: 2000),
+                          controller: f.value,
+                          minLines: multilineFields.contains(f.key) ? 3 : 1,
+                          maxLines: multilineFields.contains(f.key) ? 6 : 1,
+                          decoration: InputDecoration(
+                            labelText: _financeLabel(context, f.key),
+                          ),
+                        ),
                 ),
+              ?footer,
             ],
           ),
         ),
@@ -121,7 +251,7 @@ Future<bool> ledgerDialog(
   final amount = TextEditingController(
     text: entry == null
         ? initialAmount
-        : Money.fromMinor(entry.amountMinor).toDecimalString(),
+        : Money.fromMinor(entry.amountMinor).toInputString(),
   );
   final description = TextEditingController(
     text: entry?.description ?? initialDescription,
@@ -141,6 +271,11 @@ Future<bool> ledgerDialog(
   try {
     return await financeForm(
       context,
+      validators: {
+        amount: (v) => InputRules.amount(v, signed: kind == 'ADJUSTMENT'),
+        date: (v) => financeDateError(v),
+        due: (v) => financeDateError(v, optional: true),
+      },
       title: entry == null ? 'إضافة حركة لحساب الموكل' : 'تصحيح حركة مالية',
       fields: {
         'المبلغ بالجنيه؛ التسوية تقبل السالب': amount,
@@ -175,9 +310,10 @@ Future<bool> ledgerDialog(
               methodLabels,
               (v) => update(() => method = v),
             ),
-            const Text(
+            Text(context.bilingual(
               'الأتعاب والمصروفات تزيد المستحق، والدفعات والخصومات تخفضه. رد المبلغ يزيد المستحق. لا يسدد القسط حتى تخصيص الدفعة له.',
-            ),
+              'Fees and expenses increase the balance due; payments and discounts reduce it. A refund increases the balance due. An installment is not settled until a payment is allocated to it.',
+            )),
           ],
         ),
       ),
@@ -232,6 +368,7 @@ Future<bool> installmentDialog(
   try {
     return await financeForm(
       context,
+      validators: {due: (v) => financeDateError(v), days: _reminderError},
       title: 'إعادة جدولة القسط',
       fields: {
         'الاسم': label,
@@ -240,7 +377,7 @@ Future<bool> installmentDialog(
         'سبب التغيير': reason,
       },
       save: () async {
-        final reminder = int.tryParse(days.text.trim());
+        final reminder = InputRules.integer(days.text);
         if (reminder == null) {
           throw const FormatException('أدخل عدد أيام صحيحًا من 0 إلى 30.');
         }
@@ -317,7 +454,7 @@ Future<void> financialHistoryDialog(
   await showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('سجل التغييرات'),
+      title: Text(context.bilingual('سجل التغييرات', 'Change history')),
       content: SizedBox(
         width: 600,
         child: ListView(
@@ -338,7 +475,7 @@ Future<void> financialHistoryDialog(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('إغلاق'),
+          child: Text(context.bilingual('إغلاق', 'Close')),
         ),
       ],
     ),
@@ -353,25 +490,34 @@ Future<bool> agreementDialog(
 }) async {
   if (account.cases.isEmpty) return false;
   final amount = TextEditingController(), terms = TextEditingController();
-  final schedule = TextEditingController(
-    text: '${financeDate(DateTime.now())} | 0.00 | القسط الأول',
-  );
+  final schedule = ValueNotifier<List<InstallmentInput>>([]);
+  final kind = ValueNotifier('FIXED');
   final reminders = TextEditingController(text: '1');
-  var kind = 'FIXED', caseId = initialCaseId ?? account.cases.first.id;
+  var caseId = initialCaseId ?? account.cases.first.id;
   final key = const Uuid().v4();
   try {
     return await financeForm(
       context,
+      validators: {amount: (v) => InputRules.amount(v)},
       title: 'اتفاق أتعاب',
-      multilineFields: const {
-        'الأقساط؛ سطر لكل قسط: YYYY-MM-DD | المبلغ | الاسم',
-      },
-      fields: {
-        'الإجمالي أو سعر الساعة بالجنيه': amount,
-        'شروط الاتفاق': terms,
-        'الأقساط؛ سطر لكل قسط: YYYY-MM-DD | المبلغ | الاسم': schedule,
-        'التذكير قبل الاستحقاق بعدد أيام (٠–٣٠)': reminders,
-      },
+      fields: {'الإجمالي أو سعر الساعة بالجنيه': amount, 'شروط الاتفاق': terms},
+      footer: ValueListenableBuilder<String>(
+        valueListenable: kind,
+        builder: (_, type, _) => type == 'HOURLY'
+            ? const SizedBox.shrink()
+            : Column(
+                children: [
+                  InstallmentEditor(total: amount, schedule: schedule),
+                  TextFormField(
+                    controller: reminders,
+                    validator: _reminderError,
+                    decoration: const InputDecoration(
+                      labelText: 'التذكير قبل الاستحقاق بعدد أيام (٠–٣٠)',
+                    ),
+                  ),
+                ],
+              ),
+      ),
       extra: StatefulBuilder(
         builder: (context, update) => Column(
           children: [
@@ -380,44 +526,32 @@ Future<bool> agreementDialog(
             }, (v) => update(() => caseId = v)),
             financeChoice(
               'نوع الاتفاق',
-              kind,
+              kind.value,
               agreementLabels,
-              (v) => update(() => kind = v),
+              (v) => update(() => kind.value = v),
             ),
-            const Text(
+            Text(context.bilingual(
               'اتفاق الساعة لا ينشئ دينًا حتى إثبات العمل. الأقساط لا تكرر قيد الأتعاب. أتعاب النجاح والنسبة تحتاج تحققًا قانونيًا ولم تُفعّل.',
-            ),
+              'An hourly agreement creates no charge until work is recorded. Installments do not duplicate the fee entry. Success and percentage fees require legal validation and are not enabled.',
+            )),
           ],
         ),
       ),
       save: () async {
-        final items = <InstallmentInput>[];
-        if (kind != 'HOURLY') {
-          final days = int.tryParse(reminders.text.trim());
-          if (days == null) {
-            throw const FormatException('أدخل أيام التذكير بالأرقام 0–30.');
-          }
-          for (final line
-              in schedule.text.split('\n').where((l) => l.trim().isNotEmpty)) {
-            final parts = line.split('|').map((v) => v.trim()).toList();
-            if (parts.length != 3) {
-              throw const FormatException(
-                'كل قسط يحتاج تاريخًا ومبلغًا واسمًا تفصلها |',
-              );
-            }
-            items.add(
-              InstallmentInput(
-                parts[2],
-                Money.parse(parts[1]).amountMinor,
-                parseFinanceDate(parts[0]),
-                reminderDays: days,
-              ),
-            );
-          }
-        }
+        final items = kind.value == 'HOURLY'
+            ? <InstallmentInput>[]
+            : [
+                for (final i in schedule.value)
+                  InstallmentInput(
+                    i.label,
+                    i.amountMinor,
+                    i.dueAt,
+                    reminderDays: InputRules.integer(reminders.text)!,
+                  ),
+              ];
         await repo.createAgreement(
           caseId: caseId,
-          kind: kind,
+          kind: kind.value,
           amountMinor: Money.parse(amount.text).amountMinor,
           terms: terms.text,
           schedule: items,
@@ -426,7 +560,9 @@ Future<bool> agreementDialog(
       },
     );
   } finally {
-    for (final c in [amount, terms, schedule, reminders]) {
+    kind.dispose();
+    schedule.dispose();
+    for (final c in [amount, terms, reminders]) {
       c.dispose();
     }
   }
@@ -447,7 +583,7 @@ Future<bool> allocationDialog(
       .toList();
   if (credits.isEmpty || charges.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('يلزم رصيد غير مخصص ومستحق غير مسدد.')),
+      SnackBar(content: Text(context.bilingual('يلزم رصيد غير مخصص ومستحق غير مسدد.', 'An unallocated credit and an unpaid charge are required.'))),
     );
     return false;
   }
@@ -458,6 +594,7 @@ Future<bool> allocationDialog(
   try {
     return await financeForm(
       context,
+      validators: {amount: (v) => InputRules.amount(v)},
       title: 'تخصيص دفعة أو خصم',
       fields: {'المبلغ بالجنيه': amount, 'سبب التخصيص': reason},
       extra: StatefulBuilder(
@@ -521,7 +658,7 @@ Future<bool> expenseDialog(
   final amount = TextEditingController(
     text: entry == null
         ? initialAmount
-        : Money.fromMinor(entry.amountMinor).toDecimalString(),
+        : Money.fromMinor(entry.amountMinor).toInputString(),
   );
   final description = TextEditingController(
         text: entry?.description ?? initialDescription,
@@ -536,6 +673,10 @@ Future<bool> expenseDialog(
   try {
     return await financeForm(
       context,
+      validators: {
+        amount: (v) => InputRules.amount(v),
+        date: (v) => financeDateError(v),
+      },
       title: entry == null ? 'مصروف مكتب مستقل' : 'تصحيح مصروف مكتب',
       fields: {
         'المبلغ بالجنيه': amount,

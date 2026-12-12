@@ -2012,6 +2012,18 @@ class $CasesTable extends Cases with TableInfo<$CasesTable, CaseEntity> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _appointmentAtMeta = const VerificationMeta(
+    'appointmentAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> appointmentAt =
+      GeneratedColumn<DateTime>(
+        'appointment_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _opponentNameMeta = const VerificationMeta(
     'opponentName',
   );
@@ -2065,6 +2077,7 @@ class $CasesTable extends Cases with TableInfo<$CasesTable, CaseEntity> {
     id,
     clientId,
     caseNumber,
+    appointmentAt,
     opponentName,
     status,
     statusCode,
@@ -2120,6 +2133,15 @@ class $CasesTable extends Cases with TableInfo<$CasesTable, CaseEntity> {
       );
     } else if (isInserting) {
       context.missing(_caseNumberMeta);
+    }
+    if (data.containsKey('appointment_at')) {
+      context.handle(
+        _appointmentAtMeta,
+        appointmentAt.isAcceptableOrUnknown(
+          data['appointment_at']!,
+          _appointmentAtMeta,
+        ),
+      );
     }
     if (data.containsKey('opponent_name')) {
       context.handle(
@@ -2181,6 +2203,10 @@ class $CasesTable extends Cases with TableInfo<$CasesTable, CaseEntity> {
         DriftSqlType.string,
         data['${effectivePrefix}case_number'],
       )!,
+      appointmentAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}appointment_at'],
+      ),
       opponentName: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}opponent_name'],
@@ -2213,6 +2239,7 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
   final String id;
   final String clientId;
   final String caseNumber;
+  final DateTime? appointmentAt;
   final String? opponentName;
   final String status;
   final String statusCode;
@@ -2224,6 +2251,7 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
     required this.id,
     required this.clientId,
     required this.caseNumber,
+    this.appointmentAt,
     this.opponentName,
     required this.status,
     required this.statusCode,
@@ -2242,6 +2270,9 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
     map['id'] = Variable<String>(id);
     map['client_id'] = Variable<String>(clientId);
     map['case_number'] = Variable<String>(caseNumber);
+    if (!nullToAbsent || appointmentAt != null) {
+      map['appointment_at'] = Variable<DateTime>(appointmentAt);
+    }
     if (!nullToAbsent || opponentName != null) {
       map['opponent_name'] = Variable<String>(opponentName);
     }
@@ -2263,6 +2294,9 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
       id: Value(id),
       clientId: Value(clientId),
       caseNumber: Value(caseNumber),
+      appointmentAt: appointmentAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appointmentAt),
       opponentName: opponentName == null && nullToAbsent
           ? const Value.absent()
           : Value(opponentName),
@@ -2284,6 +2318,7 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
       id: serializer.fromJson<String>(json['id']),
       clientId: serializer.fromJson<String>(json['clientId']),
       caseNumber: serializer.fromJson<String>(json['caseNumber']),
+      appointmentAt: serializer.fromJson<DateTime?>(json['appointmentAt']),
       opponentName: serializer.fromJson<String?>(json['opponentName']),
       status: serializer.fromJson<String>(json['status']),
       statusCode: serializer.fromJson<String>(json['statusCode']),
@@ -2300,6 +2335,7 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
       'id': serializer.toJson<String>(id),
       'clientId': serializer.toJson<String>(clientId),
       'caseNumber': serializer.toJson<String>(caseNumber),
+      'appointmentAt': serializer.toJson<DateTime?>(appointmentAt),
       'opponentName': serializer.toJson<String?>(opponentName),
       'status': serializer.toJson<String>(status),
       'statusCode': serializer.toJson<String>(statusCode),
@@ -2314,6 +2350,7 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
     String? id,
     String? clientId,
     String? caseNumber,
+    Value<DateTime?> appointmentAt = const Value.absent(),
     Value<String?> opponentName = const Value.absent(),
     String? status,
     String? statusCode,
@@ -2325,6 +2362,9 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
     id: id ?? this.id,
     clientId: clientId ?? this.clientId,
     caseNumber: caseNumber ?? this.caseNumber,
+    appointmentAt: appointmentAt.present
+        ? appointmentAt.value
+        : this.appointmentAt,
     opponentName: opponentName.present ? opponentName.value : this.opponentName,
     status: status ?? this.status,
     statusCode: statusCode ?? this.statusCode,
@@ -2340,6 +2380,9 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
       caseNumber: data.caseNumber.present
           ? data.caseNumber.value
           : this.caseNumber,
+      appointmentAt: data.appointmentAt.present
+          ? data.appointmentAt.value
+          : this.appointmentAt,
       opponentName: data.opponentName.present
           ? data.opponentName.value
           : this.opponentName,
@@ -2360,6 +2403,7 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
           ..write('id: $id, ')
           ..write('clientId: $clientId, ')
           ..write('caseNumber: $caseNumber, ')
+          ..write('appointmentAt: $appointmentAt, ')
           ..write('opponentName: $opponentName, ')
           ..write('status: $status, ')
           ..write('statusCode: $statusCode, ')
@@ -2376,6 +2420,7 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
     id,
     clientId,
     caseNumber,
+    appointmentAt,
     opponentName,
     status,
     statusCode,
@@ -2391,6 +2436,7 @@ class CaseEntity extends DataClass implements Insertable<CaseEntity> {
           other.id == this.id &&
           other.clientId == this.clientId &&
           other.caseNumber == this.caseNumber &&
+          other.appointmentAt == this.appointmentAt &&
           other.opponentName == this.opponentName &&
           other.status == this.status &&
           other.statusCode == this.statusCode &&
@@ -2404,6 +2450,7 @@ class CasesCompanion extends UpdateCompanion<CaseEntity> {
   final Value<String> id;
   final Value<String> clientId;
   final Value<String> caseNumber;
+  final Value<DateTime?> appointmentAt;
   final Value<String?> opponentName;
   final Value<String> status;
   final Value<String> statusCode;
@@ -2416,6 +2463,7 @@ class CasesCompanion extends UpdateCompanion<CaseEntity> {
     this.id = const Value.absent(),
     this.clientId = const Value.absent(),
     this.caseNumber = const Value.absent(),
+    this.appointmentAt = const Value.absent(),
     this.opponentName = const Value.absent(),
     this.status = const Value.absent(),
     this.statusCode = const Value.absent(),
@@ -2429,6 +2477,7 @@ class CasesCompanion extends UpdateCompanion<CaseEntity> {
     required String id,
     required String clientId,
     required String caseNumber,
+    this.appointmentAt = const Value.absent(),
     this.opponentName = const Value.absent(),
     this.status = const Value.absent(),
     this.statusCode = const Value.absent(),
@@ -2444,6 +2493,7 @@ class CasesCompanion extends UpdateCompanion<CaseEntity> {
     Expression<String>? id,
     Expression<String>? clientId,
     Expression<String>? caseNumber,
+    Expression<DateTime>? appointmentAt,
     Expression<String>? opponentName,
     Expression<String>? status,
     Expression<String>? statusCode,
@@ -2457,6 +2507,7 @@ class CasesCompanion extends UpdateCompanion<CaseEntity> {
       if (id != null) 'id': id,
       if (clientId != null) 'client_id': clientId,
       if (caseNumber != null) 'case_number': caseNumber,
+      if (appointmentAt != null) 'appointment_at': appointmentAt,
       if (opponentName != null) 'opponent_name': opponentName,
       if (status != null) 'status': status,
       if (statusCode != null) 'status_code': statusCode,
@@ -2472,6 +2523,7 @@ class CasesCompanion extends UpdateCompanion<CaseEntity> {
     Value<String>? id,
     Value<String>? clientId,
     Value<String>? caseNumber,
+    Value<DateTime?>? appointmentAt,
     Value<String?>? opponentName,
     Value<String>? status,
     Value<String>? statusCode,
@@ -2485,6 +2537,7 @@ class CasesCompanion extends UpdateCompanion<CaseEntity> {
       id: id ?? this.id,
       clientId: clientId ?? this.clientId,
       caseNumber: caseNumber ?? this.caseNumber,
+      appointmentAt: appointmentAt ?? this.appointmentAt,
       opponentName: opponentName ?? this.opponentName,
       status: status ?? this.status,
       statusCode: statusCode ?? this.statusCode,
@@ -2514,6 +2567,9 @@ class CasesCompanion extends UpdateCompanion<CaseEntity> {
     if (caseNumber.present) {
       map['case_number'] = Variable<String>(caseNumber.value);
     }
+    if (appointmentAt.present) {
+      map['appointment_at'] = Variable<DateTime>(appointmentAt.value);
+    }
     if (opponentName.present) {
       map['opponent_name'] = Variable<String>(opponentName.value);
     }
@@ -2541,6 +2597,7 @@ class CasesCompanion extends UpdateCompanion<CaseEntity> {
           ..write('id: $id, ')
           ..write('clientId: $clientId, ')
           ..write('caseNumber: $caseNumber, ')
+          ..write('appointmentAt: $appointmentAt, ')
           ..write('opponentName: $opponentName, ')
           ..write('status: $status, ')
           ..write('statusCode: $statusCode, ')
@@ -2623,6 +2680,21 @@ class $SessionsTable extends Sessions
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _timeSpecifiedMeta = const VerificationMeta(
+    'timeSpecified',
+  );
+  @override
+  late final GeneratedColumn<bool> timeSpecified = GeneratedColumn<bool>(
+    'time_specified',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("time_specified" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _courtLocationMeta = const VerificationMeta(
     'courtLocation',
   );
@@ -2676,6 +2748,7 @@ class $SessionsTable extends Sessions
     id,
     caseId,
     sessionDate,
+    timeSpecified,
     courtLocation,
     circleNumber,
     decision,
@@ -2734,6 +2807,15 @@ class $SessionsTable extends Sessions
       );
     } else if (isInserting) {
       context.missing(_sessionDateMeta);
+    }
+    if (data.containsKey('time_specified')) {
+      context.handle(
+        _timeSpecifiedMeta,
+        timeSpecified.isAcceptableOrUnknown(
+          data['time_specified']!,
+          _timeSpecifiedMeta,
+        ),
+      );
     }
     if (data.containsKey('court_location')) {
       context.handle(
@@ -2800,6 +2882,10 @@ class $SessionsTable extends Sessions
         DriftSqlType.dateTime,
         data['${effectivePrefix}session_date'],
       )!,
+      timeSpecified: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}time_specified'],
+      )!,
       courtLocation: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}court_location'],
@@ -2832,6 +2918,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
   final String id;
   final String caseId;
   final DateTime sessionDate;
+  final bool timeSpecified;
   final String courtLocation;
   final String? circleNumber;
   final String? decision;
@@ -2843,6 +2930,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
     required this.id,
     required this.caseId,
     required this.sessionDate,
+    required this.timeSpecified,
     required this.courtLocation,
     this.circleNumber,
     this.decision,
@@ -2861,6 +2949,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
     map['id'] = Variable<String>(id);
     map['case_id'] = Variable<String>(caseId);
     map['session_date'] = Variable<DateTime>(sessionDate);
+    map['time_specified'] = Variable<bool>(timeSpecified);
     map['court_location'] = Variable<String>(courtLocation);
     if (!nullToAbsent || circleNumber != null) {
       map['circle_number'] = Variable<String>(circleNumber);
@@ -2884,6 +2973,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
       id: Value(id),
       caseId: Value(caseId),
       sessionDate: Value(sessionDate),
+      timeSpecified: Value(timeSpecified),
       courtLocation: Value(courtLocation),
       circleNumber: circleNumber == null && nullToAbsent
           ? const Value.absent()
@@ -2907,6 +2997,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
       id: serializer.fromJson<String>(json['id']),
       caseId: serializer.fromJson<String>(json['caseId']),
       sessionDate: serializer.fromJson<DateTime>(json['sessionDate']),
+      timeSpecified: serializer.fromJson<bool>(json['timeSpecified']),
       courtLocation: serializer.fromJson<String>(json['courtLocation']),
       circleNumber: serializer.fromJson<String?>(json['circleNumber']),
       decision: serializer.fromJson<String?>(json['decision']),
@@ -2923,6 +3014,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
       'id': serializer.toJson<String>(id),
       'caseId': serializer.toJson<String>(caseId),
       'sessionDate': serializer.toJson<DateTime>(sessionDate),
+      'timeSpecified': serializer.toJson<bool>(timeSpecified),
       'courtLocation': serializer.toJson<String>(courtLocation),
       'circleNumber': serializer.toJson<String?>(circleNumber),
       'decision': serializer.toJson<String?>(decision),
@@ -2937,6 +3029,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
     String? id,
     String? caseId,
     DateTime? sessionDate,
+    bool? timeSpecified,
     String? courtLocation,
     Value<String?> circleNumber = const Value.absent(),
     Value<String?> decision = const Value.absent(),
@@ -2948,6 +3041,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
     id: id ?? this.id,
     caseId: caseId ?? this.caseId,
     sessionDate: sessionDate ?? this.sessionDate,
+    timeSpecified: timeSpecified ?? this.timeSpecified,
     courtLocation: courtLocation ?? this.courtLocation,
     circleNumber: circleNumber.present ? circleNumber.value : this.circleNumber,
     decision: decision.present ? decision.value : this.decision,
@@ -2963,6 +3057,9 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
       sessionDate: data.sessionDate.present
           ? data.sessionDate.value
           : this.sessionDate,
+      timeSpecified: data.timeSpecified.present
+          ? data.timeSpecified.value
+          : this.timeSpecified,
       courtLocation: data.courtLocation.present
           ? data.courtLocation.value
           : this.courtLocation,
@@ -2983,6 +3080,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
           ..write('id: $id, ')
           ..write('caseId: $caseId, ')
           ..write('sessionDate: $sessionDate, ')
+          ..write('timeSpecified: $timeSpecified, ')
           ..write('courtLocation: $courtLocation, ')
           ..write('circleNumber: $circleNumber, ')
           ..write('decision: $decision, ')
@@ -2999,6 +3097,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
     id,
     caseId,
     sessionDate,
+    timeSpecified,
     courtLocation,
     circleNumber,
     decision,
@@ -3014,6 +3113,7 @@ class SessionEntity extends DataClass implements Insertable<SessionEntity> {
           other.id == this.id &&
           other.caseId == this.caseId &&
           other.sessionDate == this.sessionDate &&
+          other.timeSpecified == this.timeSpecified &&
           other.courtLocation == this.courtLocation &&
           other.circleNumber == this.circleNumber &&
           other.decision == this.decision &&
@@ -3027,6 +3127,7 @@ class SessionsCompanion extends UpdateCompanion<SessionEntity> {
   final Value<String> id;
   final Value<String> caseId;
   final Value<DateTime> sessionDate;
+  final Value<bool> timeSpecified;
   final Value<String> courtLocation;
   final Value<String?> circleNumber;
   final Value<String?> decision;
@@ -3039,6 +3140,7 @@ class SessionsCompanion extends UpdateCompanion<SessionEntity> {
     this.id = const Value.absent(),
     this.caseId = const Value.absent(),
     this.sessionDate = const Value.absent(),
+    this.timeSpecified = const Value.absent(),
     this.courtLocation = const Value.absent(),
     this.circleNumber = const Value.absent(),
     this.decision = const Value.absent(),
@@ -3052,6 +3154,7 @@ class SessionsCompanion extends UpdateCompanion<SessionEntity> {
     required String id,
     required String caseId,
     required DateTime sessionDate,
+    this.timeSpecified = const Value.absent(),
     required String courtLocation,
     this.circleNumber = const Value.absent(),
     this.decision = const Value.absent(),
@@ -3068,6 +3171,7 @@ class SessionsCompanion extends UpdateCompanion<SessionEntity> {
     Expression<String>? id,
     Expression<String>? caseId,
     Expression<DateTime>? sessionDate,
+    Expression<bool>? timeSpecified,
     Expression<String>? courtLocation,
     Expression<String>? circleNumber,
     Expression<String>? decision,
@@ -3081,6 +3185,7 @@ class SessionsCompanion extends UpdateCompanion<SessionEntity> {
       if (id != null) 'id': id,
       if (caseId != null) 'case_id': caseId,
       if (sessionDate != null) 'session_date': sessionDate,
+      if (timeSpecified != null) 'time_specified': timeSpecified,
       if (courtLocation != null) 'court_location': courtLocation,
       if (circleNumber != null) 'circle_number': circleNumber,
       if (decision != null) 'decision': decision,
@@ -3096,6 +3201,7 @@ class SessionsCompanion extends UpdateCompanion<SessionEntity> {
     Value<String>? id,
     Value<String>? caseId,
     Value<DateTime>? sessionDate,
+    Value<bool>? timeSpecified,
     Value<String>? courtLocation,
     Value<String?>? circleNumber,
     Value<String?>? decision,
@@ -3109,6 +3215,7 @@ class SessionsCompanion extends UpdateCompanion<SessionEntity> {
       id: id ?? this.id,
       caseId: caseId ?? this.caseId,
       sessionDate: sessionDate ?? this.sessionDate,
+      timeSpecified: timeSpecified ?? this.timeSpecified,
       courtLocation: courtLocation ?? this.courtLocation,
       circleNumber: circleNumber ?? this.circleNumber,
       decision: decision ?? this.decision,
@@ -3138,6 +3245,9 @@ class SessionsCompanion extends UpdateCompanion<SessionEntity> {
     if (sessionDate.present) {
       map['session_date'] = Variable<DateTime>(sessionDate.value);
     }
+    if (timeSpecified.present) {
+      map['time_specified'] = Variable<bool>(timeSpecified.value);
+    }
     if (courtLocation.present) {
       map['court_location'] = Variable<String>(courtLocation.value);
     }
@@ -3165,6 +3275,7 @@ class SessionsCompanion extends UpdateCompanion<SessionEntity> {
           ..write('id: $id, ')
           ..write('caseId: $caseId, ')
           ..write('sessionDate: $sessionDate, ')
+          ..write('timeSpecified: $timeSpecified, ')
           ..write('courtLocation: $courtLocation, ')
           ..write('circleNumber: $circleNumber, ')
           ..write('decision: $decision, ')
@@ -23519,6 +23630,7 @@ typedef $$CasesTableCreateCompanionBuilder =
       required String id,
       required String clientId,
       required String caseNumber,
+      Value<DateTime?> appointmentAt,
       Value<String?> opponentName,
       Value<String> status,
       Value<String> statusCode,
@@ -23533,6 +23645,7 @@ typedef $$CasesTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> clientId,
       Value<String> caseNumber,
+      Value<DateTime?> appointmentAt,
       Value<String?> opponentName,
       Value<String> status,
       Value<String> statusCode,
@@ -23757,6 +23870,11 @@ class $$CasesTableFilterComposer extends Composer<_$AppDatabase, $CasesTable> {
 
   ColumnFilters<String> get caseNumber => $composableBuilder(
     column: $table.caseNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get appointmentAt => $composableBuilder(
+    column: $table.appointmentAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -24063,6 +24181,11 @@ class $$CasesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get appointmentAt => $composableBuilder(
+    column: $table.appointmentAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get opponentName => $composableBuilder(
     column: $table.opponentName,
     builder: (column) => ColumnOrderings(column),
@@ -24130,6 +24253,11 @@ class $$CasesTableAnnotationComposer
 
   GeneratedColumn<String> get caseNumber => $composableBuilder(
     column: $table.caseNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get appointmentAt => $composableBuilder(
+    column: $table.appointmentAt,
     builder: (column) => column,
   );
 
@@ -24444,6 +24572,7 @@ class $$CasesTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> clientId = const Value.absent(),
                 Value<String> caseNumber = const Value.absent(),
+                Value<DateTime?> appointmentAt = const Value.absent(),
                 Value<String?> opponentName = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String> statusCode = const Value.absent(),
@@ -24456,6 +24585,7 @@ class $$CasesTableTableManager
                 id: id,
                 clientId: clientId,
                 caseNumber: caseNumber,
+                appointmentAt: appointmentAt,
                 opponentName: opponentName,
                 status: status,
                 statusCode: statusCode,
@@ -24470,6 +24600,7 @@ class $$CasesTableTableManager
                 required String id,
                 required String clientId,
                 required String caseNumber,
+                Value<DateTime?> appointmentAt = const Value.absent(),
                 Value<String?> opponentName = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<String> statusCode = const Value.absent(),
@@ -24482,6 +24613,7 @@ class $$CasesTableTableManager
                 id: id,
                 clientId: clientId,
                 caseNumber: caseNumber,
+                appointmentAt: appointmentAt,
                 opponentName: opponentName,
                 status: status,
                 statusCode: statusCode,
@@ -24777,6 +24909,7 @@ typedef $$SessionsTableCreateCompanionBuilder =
       required String id,
       required String caseId,
       required DateTime sessionDate,
+      Value<bool> timeSpecified,
       required String courtLocation,
       Value<String?> circleNumber,
       Value<String?> decision,
@@ -24791,6 +24924,7 @@ typedef $$SessionsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> caseId,
       Value<DateTime> sessionDate,
+      Value<bool> timeSpecified,
       Value<String> courtLocation,
       Value<String?> circleNumber,
       Value<String?> decision,
@@ -24851,6 +24985,11 @@ class $$SessionsTableFilterComposer
 
   ColumnFilters<DateTime> get sessionDate => $composableBuilder(
     column: $table.sessionDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get timeSpecified => $composableBuilder(
+    column: $table.timeSpecified,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -24932,6 +25071,11 @@ class $$SessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get timeSpecified => $composableBuilder(
+    column: $table.timeSpecified,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get courtLocation => $composableBuilder(
     column: $table.courtLocation,
     builder: (column) => ColumnOrderings(column),
@@ -24999,6 +25143,11 @@ class $$SessionsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get sessionDate => $composableBuilder(
     column: $table.sessionDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get timeSpecified => $composableBuilder(
+    column: $table.timeSpecified,
     builder: (column) => column,
   );
 
@@ -25076,6 +25225,7 @@ class $$SessionsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> caseId = const Value.absent(),
                 Value<DateTime> sessionDate = const Value.absent(),
+                Value<bool> timeSpecified = const Value.absent(),
                 Value<String> courtLocation = const Value.absent(),
                 Value<String?> circleNumber = const Value.absent(),
                 Value<String?> decision = const Value.absent(),
@@ -25088,6 +25238,7 @@ class $$SessionsTableTableManager
                 id: id,
                 caseId: caseId,
                 sessionDate: sessionDate,
+                timeSpecified: timeSpecified,
                 courtLocation: courtLocation,
                 circleNumber: circleNumber,
                 decision: decision,
@@ -25102,6 +25253,7 @@ class $$SessionsTableTableManager
                 required String id,
                 required String caseId,
                 required DateTime sessionDate,
+                Value<bool> timeSpecified = const Value.absent(),
                 required String courtLocation,
                 Value<String?> circleNumber = const Value.absent(),
                 Value<String?> decision = const Value.absent(),
@@ -25114,6 +25266,7 @@ class $$SessionsTableTableManager
                 id: id,
                 caseId: caseId,
                 sessionDate: sessionDate,
+                timeSpecified: timeSpecified,
                 courtLocation: courtLocation,
                 circleNumber: circleNumber,
                 decision: decision,

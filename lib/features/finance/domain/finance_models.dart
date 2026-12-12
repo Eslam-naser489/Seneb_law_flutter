@@ -44,7 +44,7 @@ bool isCredit(ClientLedgerEntry e) =>
     (['PAYMENT', 'DISCOUNT'].contains(e.kind) ||
         (e.kind == 'ADJUSTMENT' && e.amountMinor < 0));
 String moneyText(int value) =>
-    '${Money.fromMinor(value).toDecimalString()} ج.م';
+    '${Money.fromMinor(value).toInputString()} ج.م';
 
 class LedgerInput {
   const LedgerInput({

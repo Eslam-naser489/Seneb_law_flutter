@@ -1,3 +1,5 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
+import 'package:seneb_law/core/validation/input_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -25,6 +27,7 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
   String? _selectedCaseId;
   List<CaseWithClient> _cases = [];
   DateTime _selectedDate = DateTime.now();
+  TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
 
   @override
   void initState() {
@@ -48,7 +51,10 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = 'تعذر تحميل القضايا.';
+        _loadError = context.bilingual(
+          'تعذر تحميل القضايا.',
+          'Could not load cases.',
+        );
       });
     }
   }
@@ -86,6 +92,8 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
         _selectedDate.year,
         _selectedDate.month,
         _selectedDate.day,
+        _time.hour,
+        _time.minute,
       ),
       courtLocation: _courtController.text.trim(),
       circleNumber: _circleController.text.trim(),
@@ -97,8 +105,13 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
       context.pop();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تعذر الحفظ. احتُفظ بالبيانات المدخلة، حاول مرة أخرى.'),
+        SnackBar(
+          content: Text(
+            context.bilingual(
+              'تعذر الحفظ. احتُفظ بالبيانات المدخلة، حاول مرة أخرى.',
+              'Could not save. Your entries were kept. Try again.',
+            ),
+          ),
         ),
       );
     }
@@ -111,7 +124,9 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
     }
     if (_loadError != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('إضافة جلسة جديدة')),
+        appBar: AppBar(
+          title: Text(context.bilingual('إضافة جلسة جديدة', 'Add hearing')),
+        ),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -119,7 +134,7 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
               Text(_loadError!),
               TextButton(
                 onPressed: _loadCases,
-                child: const Text('إعادة المحاولة'),
+                child: Text(context.bilingual('إعادة المحاولة', 'Retry')),
               ),
             ],
           ),
@@ -128,9 +143,16 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
     }
     if (_cases.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('إضافة جلسة جديدة')),
-        body: const Center(
-          child: Text('يجب إضافة قضية واحدة على الأقل قبل تسجيل الجلسات.'),
+        appBar: AppBar(
+          title: Text(context.bilingual('إضافة جلسة جديدة', 'Add hearing')),
+        ),
+        body: Center(
+          child: Text(
+            context.bilingual(
+              'يجب إضافة قضية واحدة على الأقل قبل تسجيل الجلسات.',
+              'Add at least one case before recording hearings.',
+            ),
+          ),
         ),
       );
     }
@@ -138,7 +160,9 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        appBar: AppBar(title: const Text('إضافة جلسة جديدة')),
+        appBar: AppBar(
+          title: Text(context.bilingual('إضافة جلسة جديدة', 'Add hearing')),
+        ),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
@@ -148,14 +172,23 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
                 padding: const EdgeInsets.all(24.0),
                 child: Form(
                   key: _formKey,
+                  autovalidateMode: AutovalidateMode.onUserInteraction,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const AppSectionHeader(title: 'بيانات الجلسة والمحكمة'),
+                      AppSectionHeader(
+                        title: context.bilingual(
+                          'بيانات الجلسة والمحكمة',
+                          'Hearing and court details',
+                        ),
+                      ),
                       DropdownButtonFormField<String>(
                         initialValue: _selectedCaseId,
-                        decoration: const InputDecoration(
-                          labelText: 'اختر القضية',
+                        decoration: InputDecoration(
+                          labelText: context.bilingual(
+                            'اختر القضية',
+                            'Choose a case',
+                          ),
                           prefixIcon: Icon(Icons.gavel_outlined),
                         ),
                         items: _cases.map((c) {
@@ -166,59 +199,107 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
                             ),
                           );
                         }).toList(),
-                        onChanged: (val) => setState(() => _selectedCaseId = val),
-                        validator: (val) =>
-                            val == null ? 'برجاء اختيار القضية' : null,
+                        onChanged: (val) =>
+                            setState(() => _selectedCaseId = val),
+                        validator: (val) => val == null
+                            ? context.bilingual(
+                                'برجاء اختيار القضية',
+                                'Please choose a case',
+                              )
+                            : null,
                       ),
                       const SizedBox(height: 16),
                       InkWell(
                         onTap: _pickDate,
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFC),
+                            color: Theme.of(context).inputDecorationTheme.fillColor,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.calendar_today_outlined, size: 20, color: AppColors.secondaryText),
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: 20,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                              ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('تاريخ الجلسة', style: TextStyle(fontSize: 12, color: AppColors.secondaryText)),
+                                    Text(
+                                      context.bilingual(
+                                        'تاريخ الجلسة',
+                                        'Hearing date',
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
                                     const SizedBox(height: 2),
                                     Text(
                                       '${_selectedDate.year}-${_selectedDate.month}-${_selectedDate.day}',
-                                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.primaryText),
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
+                                      ),
                                     ),
                                   ],
                                 ),
                               ),
-                              const Icon(Icons.edit_calendar_outlined, size: 20, color: AppColors.accentBlue),
+                              const Icon(
+                                Icons.edit_calendar_outlined,
+                                size: 20,
+                                color: AppColors.accentBlue,
+                              ),
                             ],
                           ),
                         ),
                       ),
                       const SizedBox(height: 16),
+                      Material(type: MaterialType.transparency, child: ListTile(
+                        leading: const Icon(Icons.schedule),
+                        title: Text(context.bilingual('وقت الجلسة', 'Hearing time')),
+                        subtitle: Text(_time.format(context)),
+                        onTap: _saving ? null : () async {
+                          final time = await showTimePicker(context: context, initialTime: _time);
+                          if (mounted && time != null) setState(() => _time = time);
+                        },
+                      )),
                       TextFormField(
                         controller: _courtController,
-                        decoration: const InputDecoration(
-                          labelText: 'اسم المحكمة',
+                        decoration: InputDecoration(
+                          labelText: context.bilingual(
+                            'اسم المحكمة',
+                            'Court name',
+                          ),
                           prefixIcon: Icon(Icons.account_balance_outlined),
                         ),
-                        validator: (val) => val == null || val.trim().isEmpty
-                            ? 'برجاء إدخال اسم المحكمة'
-                            : null,
+                        validator: InputRules.name,
                       ),
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _circleController,
-                        decoration: const InputDecoration(
-                          labelText: 'رقم الدائرة (اختياري)',
+                        decoration: InputDecoration(
+                          labelText: context.bilingual(
+                            'رقم الدائرة (اختياري)',
+                            'Chamber number (optional)',
+                          ),
                           prefixIcon: Icon(Icons.numbers_outlined),
                         ),
                       ),
@@ -226,8 +307,11 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
                       TextFormField(
                         controller: _decisionController,
                         maxLines: 3,
-                        decoration: const InputDecoration(
-                          labelText: 'القرار أو التوجيهات (اختياري)',
+                        decoration: InputDecoration(
+                          labelText: context.bilingual(
+                            'القرار أو التوجيهات (اختياري)',
+                            'Decision or directions (optional)',
+                          ),
                           prefixIcon: Icon(Icons.description_outlined),
                         ),
                       ),
@@ -235,7 +319,7 @@ class _AddSessionScreenState extends State<AddSessionScreen> {
                       AppButton(
                         onPressed: _saving ? null : _saveSession,
                         isLoading: _saving,
-                        label: 'حفظ الجلسة',
+                        label: context.bilingual('حفظ الجلسة', 'Save hearing'),
                         icon: Icons.check,
                       ),
                     ],

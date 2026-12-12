@@ -47,6 +47,7 @@ class CasesCubit extends Cubit<CasesState> {
     required String clientId,
     required String caseNumber,
     String? opponentName,
+    DateTime? appointmentAt,
   }) async {
     if (_saving || isClosed) return false;
     _saving = true;
@@ -55,6 +56,7 @@ class CasesCubit extends Cubit<CasesState> {
         clientId: clientId,
         caseNumber: caseNumber,
         opponentName: opponentName,
+        appointmentAt: appointmentAt,
       );
       await loadCases();
       return true;

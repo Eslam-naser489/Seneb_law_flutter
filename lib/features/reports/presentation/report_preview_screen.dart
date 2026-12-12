@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -8,6 +9,7 @@ import '../../shared/presentation/workspace_load.dart';
 import '../domain/report_models.dart';
 import '../data/report_pdf.dart';
 import '../data/report_sharing.dart';
+import '../../finance/presentation/finance_preview.dart';
 
 Uint8List decodeReportLogo(String value) => base64Decode(value);
 Future<void> validateReportLogo(Uint8List bytes) async {
@@ -114,31 +116,54 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
     final allowed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('مراجعة المستلم والمحتوى'),
+        title: Text(
+          context.bilingual(
+            'مراجعة المستلم والمحتوى',
+            'Review recipient and content',
+          ),
+        ),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'قد يحتوي المستند على بيانات سرية. تأكد من المستلم قبل الإرسال.',
+              Text(
+                context.bilingual(
+                  'قد يحتوي المستند على بيانات سرية. تأكد من المستلم قبل الإرسال.',
+                  'This document may contain confidential data. Verify the recipient before sending.',
+                ),
               ),
               Text(
                 recipient.isEmpty
-                    ? 'سيُختار المستلم في التطبيق الخارجي.'
-                    : 'رقم التواصل المعروض: $recipient',
+                    ? context.bilingual(
+                        'سيُختار المستلم في التطبيق الخارجي.',
+                        'Choose the recipient in the external app.',
+                      )
+                    : context.bilingual(
+                        'رقم التواصل المعروض: $recipient',
+                        'Contact number shown: $recipient',
+                      ),
               ),
               if (channel.startsWith('WHATSAPP'))
-                const Text(
-                  'سيُفتح النص كمسودة وقد يظهر في سجل المتصفح. لا يُرسل تلقائيًا ولا يرفق ملفات؛ أرفق الملف المحفوظ يدويًا.',
+                Text(
+                  context.bilingual(
+                    'سيُفتح النص كمسودة وقد يظهر في سجل المتصفح. لا يُرسل تلقائيًا ولا يرفق ملفات؛ أرفق الملف المحفوظ يدويًا.',
+                    'The text opens as a draft and may appear in browser history. Attach any saved file manually.',
+                  ),
                 ),
               if (channel == 'NATIVE')
-                const Text(
-                  'اختر التطبيق والمستلم بنفسك. إن اخترت واتساب فتأكد من موافقة الموكل. قد لا يقبل Facebook أو Messenger النص؛ استخدم صورة أو انسخ النص يدويًا.',
+                Text(
+                  context.bilingual(
+                    'اختر التطبيق والمستلم بنفسك. إن اخترت واتساب فتأكد من موافقة الموكل. قد لا يقبل Facebook أو Messenger النص؛ استخدم صورة أو انسخ النص يدويًا.',
+                    'Choose the app and recipient. Confirm the client’s consent before using WhatsApp. If Facebook or Messenger rejects text, share an image or copy the text yourself.',
+                  ),
                 ),
               if (channel == 'COPY')
-                const Text(
-                  'سيصبح النص متاحًا لحافظة النظام؛ امسحه بعد استخدامه.',
+                Text(
+                  context.bilingual(
+                    'سيصبح النص متاحًا لحافظة النظام؛ امسحه بعد استخدامه.',
+                    'The text is copied to the system clipboard. Clear it after use.',
+                  ),
                 ),
             ],
           ),
@@ -146,11 +171,11 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('رجوع'),
+            child: Text(context.bilingual('رجوع', 'Back')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('متابعة باختياري'),
+            child: Text(context.bilingual('متابعة باختياري', 'Continue')),
           ),
         ],
       ),
@@ -177,13 +202,17 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => !widget.repo.canEdit && widget.prepared != null
+      ? FinancePreview(bytes: pdf, name: 'seneb-report.pdf', authorize: () async {
+          await widget.repo.prepareReport(widget.prepared!.request);
+        })
+      : Scaffold(
     appBar: AppBar(
-      title: const Text('معاينة التقرير'),
+      title: Text(context.bilingual('معاينة التقرير', 'Report preview')),
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context),
-          child: const Text('تعديل / رجوع'),
+          child: Text(context.bilingual('تعديل / رجوع', 'Edit or go back')),
         ),
       ],
     ),
@@ -191,12 +220,15 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
       future: ready,
       builder: (context, s) {
         if (s.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return Center(child: CircularProgressIndicator());
         }
         if (s.hasError) {
-          return const Center(
+          return Center(
             child: Text(
-              'تعذر فتح المعاينة أو انتهت الصلاحية. ارجع وأعد المحاولة.',
+              context.bilingual(
+                'تعذر فتح المعاينة أو انتهت الصلاحية. ارجع وأعد المحاولة.',
+                'The preview could not open or access expired. Go back and try again.',
+              ),
             ),
           );
         }
@@ -209,9 +241,9 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                 spacing: 8,
                 children: [
                   for (final entry in {
-                    'TEXT': 'نص',
+                    'TEXT': context.bilingual('نص', 'Text'),
                     'PDF': 'PDF',
-                    'PNG': 'صور',
+                    'PNG': context.bilingual('صور', 'Images'),
                   }.entries)
                     ChoiceChip(
                       label: Text(entry.value),
@@ -228,15 +260,26 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                       ? Center(
                           child: Text(
                             busy
-                                ? 'جارٍ تجهيز الصفحات…'
-                                : 'تعذر تجهيز الصفحات؛ أعد اختيار الصيغة للمحاولة.',
+                                ? context.bilingual(
+                                    'جارٍ تجهيز الصفحات…',
+                                    'Preparing pages…',
+                                  )
+                                : context.bilingual(
+                                    'تعذر تجهيز الصفحات؛ أعد اختيار الصيغة للمحاولة.',
+                                    'Could not prepare pages. Select the format again to retry.',
+                                  ),
                           ),
                         )
                       : ListView.builder(
                           itemCount: images.length,
                           itemBuilder: (_, i) => Column(
                             children: [
-                              Text('صفحة ${i + 1} من ${images.length}'),
+                              Text(
+                                context.bilingual(
+                                  'صفحة ${i + 1} من ${images.length}',
+                                  'Page ${i + 1} of ${images.length}',
+                                ),
+                              ),
                               Image.memory(images[i], gaplessPlayback: true),
                             ],
                           ),
@@ -256,7 +299,12 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                     children: [
                       CheckboxListTile(
                         dense: true,
-                        title: const Text('راجعت المحتوى واسم الموكل والمستلم'),
+                        title: Text(
+                          context.bilingual(
+                            'راجعت المحتوى واسم الموكل والمستلم',
+                            'I reviewed the content, client name and recipient',
+                          ),
+                        ),
                         value: reviewed,
                         onChanged: busy || !loaded
                             ? null
@@ -269,63 +317,91 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                           FilledButton(
                             onPressed: busy || !reviewed
                                 ? null
-                                : () => run(() async {
-                                    await ensureStored();
-                                    if (mounted) {
-                                      message('حُفظت نسخة ثابتة من التقرير.');
-                                    }
-                                  }),
-                            child: const Text('حفظ التقرير'),
+                                : () {
+                                    final savedMessage = context.bilingual(
+                                      'حُفظت نسخة ثابتة من التقرير.',
+                                      'A copy of the report was saved.',
+                                    );
+                                    run(() async {
+                                      await ensureStored();
+                                      if (mounted) {
+                                        message(savedMessage);
+                                      }
+                                    });
+                                  },
+                            child: Text(
+                              context.bilingual('حفظ التقرير', 'Save report'),
+                            ),
                           ),
                           FilledButton.icon(
                             onPressed: busy || !reviewed
                                 ? null
                                 : () => share('NATIVE'),
                             icon: const Icon(Icons.share_outlined),
-                            label: const Text('مشاركة'),
+                            label: Text(context.bilingual('مشاركة', 'Share')),
                           ),
                           if (format == 'TEXT')
                             OutlinedButton(
                               onPressed: busy || !reviewed
                                   ? null
                                   : () => share('WHATSAPP'),
-                              child: const Text('واتساب مباشر'),
+                              child: Text(
+                                context.bilingual(
+                                  'واتساب مباشر',
+                                  'Direct WhatsApp',
+                                ),
+                              ),
                             ),
                           if (format != 'TEXT')
                             OutlinedButton(
                               onPressed: busy || !reviewed
                                   ? null
                                   : () => share('SAVE'),
-                              child: const Text('حفظ الملف'),
+                              child: Text(
+                                context.bilingual('حفظ الملف', 'Save file'),
+                              ),
                             ),
                           if (format == 'TEXT')
                             OutlinedButton(
                               onPressed: busy || !reviewed
                                   ? null
                                   : () => share('COPY'),
-                              child: const Text('نسخ النص'),
+                              child: Text(
+                                context.bilingual('نسخ النص', 'Copy text'),
+                              ),
                             ),
                           if (format == 'TEXT')
                             OutlinedButton(
                               onPressed: busy || !reviewed
                                   ? null
                                   : () => share('WHATSAPP_WEB'),
-                              child: const Text('فتح واتساب ويب'),
+                              child: Text(
+                                context.bilingual(
+                                  'فتح واتساب ويب',
+                                  'Open WhatsApp Web',
+                                ),
+                              ),
                             ),
                           if (format == 'PDF')
                             OutlinedButton(
                               onPressed: busy || !reviewed
                                   ? null
                                   : () => share('PRINT'),
-                              child: const Text('طباعة'),
+                              child: Text(context.bilingual('طباعة', 'Print')),
                             ),
                         ],
                       ),
-                      const Text(
-                        'بديل المشاركة: احفظ الملف، ثم اختر «نص» لنسخه وفتح واتساب ويب. أرفق الملف يدويًا؛ الفتح لا يعني الإرسال.',
+                      Text(
+                        context.bilingual(
+                          'بديل المشاركة: احفظ الملف، ثم اختر «نص» لنسخه وفتح واتساب ويب. أرفق الملف يدويًا؛ الفتح لا يعني الإرسال.',
+                          'You can save the file, select Text to copy it, and open WhatsApp Web. Attach the file manually before sending.',
+                        ),
                         style: TextStyle(fontSize: 12),
                       ),
-                      if (busy) const Text('جارٍ تنفيذ العملية…'),
+                      if (busy)
+                        Text(
+                          context.bilingual('جارٍ تنفيذ العملية…', 'Working…'),
+                        ),
                     ],
                   ),
                 ),

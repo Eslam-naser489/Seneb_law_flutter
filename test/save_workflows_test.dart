@@ -236,7 +236,24 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).first, 'موكل تجريبي');
+    final nameField = find.byType(TextFormField).first;
+    final phoneField = find.byType(TextFormField).at(1);
+    await tester.enterText(nameField, '١٢٣');
+    await tester.enterText(phoneField, 'هاتف');
+    await tester.ensureVisible(find.text('حفظ بيانات الموكل'));
+    await tester.tap(find.text('حفظ بيانات الموكل'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('اكتب الاسم بالحروف'), findsOneWidget);
+    expect(find.textContaining('أدخل رقم هاتف'), findsOneWidget);
+    expect(repository.calls, 0);
+    await tester.enterText(nameField, 'موكل تجريبي');
+    await tester.ensureVisible(find.text('حفظ بيانات الموكل'));
+    await tester.tap(find.text('حفظ بيانات الموكل'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('اكتب الاسم بالحروف'), findsNothing);
+    expect(find.textContaining('أدخل رقم هاتف'), findsOneWidget);
+    expect(repository.calls, 0);
+    await tester.enterText(phoneField, '٠١٠١٢٣٤٥٦٧٨');
     await tester.ensureVisible(find.text('حفظ بيانات الموكل'));
     await tester.tap(find.text('حفظ بيانات الموكل'));
     await tester.pump();

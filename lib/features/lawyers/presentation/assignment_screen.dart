@@ -1,3 +1,5 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
+import 'package:seneb_law/core/validation/input_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -39,7 +41,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
       final saved = await showAsyncSaveDialog(
         context: context,
         builder: (_) => AsyncSaveDialog(
-          title: 'إسناد جديد',
+          title: context.bilingual('إسناد جديد', 'New assignment'),
           errorMessage: workspaceError,
           content: StatefulBuilder(
             builder: (context, update) => SizedBox(
@@ -48,8 +50,16 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                 children: [
                   DropdownButtonFormField<String>(
                     initialValue: person,
+                    validator: (id) => id == null
+                        ? context.bilingual(
+                            'اختر عضو الفريق.',
+                            'Choose a team member.',
+                          )
+                        : null,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'عضو الفريق'),
+                    decoration: InputDecoration(
+                      labelText: context.bilingual('عضو الفريق', 'Team member'),
+                    ),
                     items: [
                       for (final member in members)
                         DropdownMenuItem(
@@ -65,17 +75,24 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                   if (widget.forCase)
                     DropdownButtonFormField<String>(
                       initialValue: role,
-                      decoration: const InputDecoration(
-                        labelText: 'دور القضية',
+                      decoration: InputDecoration(
+                        labelText: context.bilingual('دور القضية', 'Case role'),
                       ),
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: 'ASSISTANT',
-                          child: Text('محامٍ مساعد'),
+                          child: Text(
+                            context.bilingual(
+                              'محامٍ مساعد',
+                              'Assistant lawyer',
+                            ),
+                          ),
                         ),
                         DropdownMenuItem(
                           value: 'LEAD',
-                          child: Text('محامٍ رئيسي'),
+                          child: Text(
+                            context.bilingual('محامٍ رئيسي', 'Lead lawyer'),
+                          ),
                         ),
                       ],
                       onChanged: (value) => update(() => role = value!),
@@ -85,16 +102,29 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                       value: replace,
                       onChanged: (value) =>
                           update(() => replace = value ?? false),
-                      title: const Text('استبدال المحامي الرئيسي الحالي'),
+                      title: Text(
+                        context.bilingual(
+                          'استبدال المحامي الرئيسي الحالي',
+                          'Replace the current lead lawyer',
+                        ),
+                      ),
                     ),
-                  TextField(
+                  TextFormField(
+                    validator: InputRules.requiredText,
                     controller: reason,
-                    decoration: const InputDecoration(labelText: 'سبب الإسناد'),
+                    decoration: InputDecoration(
+                      labelText: context.bilingual(
+                        'سبب الإسناد',
+                        'Reason for assignment',
+                      ),
+                    ),
                   ),
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('تاريخ السريان'),
+                    title: Text(
+                      context.bilingual('تاريخ السريان', 'Effective date'),
+                    ),
                     subtitle: Text(
                       DateFormat('dd/MM/yyyy', 'en').format(DateTime.now()),
                     ),
@@ -104,9 +134,12 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
             ),
           ),
           validate: () => person == null
-              ? 'اختر عضو الفريق.'
+              ? context.bilingual('اختر عضو الفريق.', 'Choose a team member.')
               : reason.text.trim().isEmpty
-              ? 'اكتب سبب الإسناد.'
+              ? context.bilingual(
+                  'اكتب سبب الإسناد.',
+                  'Enter a reason for the assignment.',
+                )
               : null,
           onSave: () async {
             await _repo.assign(
@@ -133,21 +166,37 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
       final saved = await showAsyncSaveDialog(
         context: context,
         builder: (_) => AsyncSaveDialog(
-          title: 'إنهاء إسناد ${assignment.name}',
+          title: context.bilingual(
+            'إنهاء إسناد ${assignment.name}',
+            'End assignment for ${assignment.name}',
+          ),
           errorMessage: workspaceError,
           content: Column(
             children: [
-              const Text(
-                'قد تتغير صلاحية هذا المستخدم في عرض بيانات الموكل أو القضية.',
+              Text(
+                context.bilingual(
+                  'قد تتغير صلاحية هذا المستخدم في عرض بيانات الموكل أو القضية.',
+                  'This may change the user’s access to client or case information.',
+                ),
               ),
-              TextField(
+              TextFormField(
+                validator: InputRules.requiredText,
                 controller: reason,
-                decoration: const InputDecoration(labelText: 'سبب الإنهاء'),
+                decoration: InputDecoration(
+                  labelText: context.bilingual(
+                    'سبب الإنهاء',
+                    'Reason for ending assignment',
+                  ),
+                ),
               ),
             ],
           ),
-          validate: () =>
-              reason.text.trim().isEmpty ? 'اكتب سبب الإنهاء.' : null,
+          validate: () => reason.text.trim().isEmpty
+              ? context.bilingual(
+                  'اكتب سبب الإنهاء.',
+                  'Enter a reason for ending the assignment.',
+                )
+              : null,
           onSave: () async {
             await _repo.endAssignment(
               widget.recordId,
@@ -168,7 +217,11 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.forCase ? 'إسناد القضية' : 'إسناد الموكل'),
+      title: Text(
+        widget.forCase
+            ? context.bilingual('إسناد القضية', 'Case assignments')
+            : context.bilingual('إسناد الموكل', 'Client assignments'),
+      ),
     ),
     body: WorkspaceLoad(
       future: _data,
@@ -180,7 +233,7 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
         return ListView(
           padding: const EdgeInsets.all(12),
           children: [
-            if (_repo.isOwner)
+            if (_repo.isOwner && _repo.canEdit)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.icon(
@@ -191,17 +244,41 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
                           active.any((a) => a.role == 'LEAD'),
                         ),
                   icon: const Icon(Icons.person_add),
-                  label: const Text('إسناد جديد'),
+                  label: Text(
+                    context.bilingual('إسناد جديد', 'New assignment'),
+                  ),
                 ),
               ),
-            const ListTile(title: Text('الإسنادات الحالية')),
+            ListTile(
+              title: Text(
+                context.bilingual('الإسنادات الحالية', 'Current assignments'),
+              ),
+            ),
             if (active.isEmpty)
-              const ListTile(title: Text('لا توجد إسنادات حالية.')),
+              ListTile(
+                title: Text(
+                  context.bilingual(
+                    'لا توجد إسنادات حالية.',
+                    'No current assignments.',
+                  ),
+                ),
+              ),
             for (final row in active) _tile(row),
             const Divider(),
-            const ListTile(title: Text('سجل الإسنادات المنتهية')),
+            ListTile(
+              title: Text(
+                context.bilingual('سجل الإسنادات المنتهية', 'Past assignments'),
+              ),
+            ),
             if (ended.isEmpty)
-              const ListTile(title: Text('لا توجد إسنادات منتهية.')),
+              ListTile(
+                title: Text(
+                  context.bilingual(
+                    'لا توجد إسنادات منتهية.',
+                    'No past assignments.',
+                  ),
+                ),
+              ),
             for (final row in ended) _tile(row),
           ],
         );
@@ -215,22 +292,22 @@ class _AssignmentScreenState extends State<AssignmentScreen> {
       subtitle: Text(
         [
           switch (row.role) {
-            'LEAD' => 'محامٍ رئيسي',
-            'ASSISTANT' => 'محامٍ مساعد',
-            _ => 'مسؤول عن الموكل',
+            'LEAD' => context.bilingual('محامٍ رئيسي', 'Lead lawyer'),
+            'ASSISTANT' => context.bilingual('محامٍ مساعد', 'Assistant lawyer'),
+            _ => context.bilingual('مسؤول عن الموكل', 'Assigned to client'),
           },
           if (row.startedAt != null)
             'بدأ ${DateFormat('dd/MM/yyyy', 'en').format(row.startedAt!.toLocal())}'
           else
-            'تاريخ البدء غير معروف',
+            context.bilingual('تاريخ البدء غير معروف', 'Start date unknown'),
           if (row.endedAt != null)
             'انتهى ${DateFormat('dd/MM/yyyy', 'en').format(row.endedAt!.toLocal())}',
           if (row.reason != null) row.reason!,
         ].join(' · '),
       ),
-      trailing: row.endedAt == null && _repo.isOwner
+      trailing: row.endedAt == null && _repo.isOwner && _repo.canEdit
           ? IconButton(
-              tooltip: 'إنهاء الإسناد',
+              tooltip: context.bilingual('إنهاء الإسناد', 'End assignment'),
               icon: const Icon(Icons.person_remove_outlined),
               onPressed: () => _end(row),
             )

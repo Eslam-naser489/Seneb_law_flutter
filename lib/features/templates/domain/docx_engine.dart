@@ -194,9 +194,6 @@ class DocxEngine {
           fields.addAll(matches.map((m) => m[1]!));
         }
       }
-      if (fields.isEmpty) {
-        _fail('لم توجد حقول؛ أضف {{client_name}} أو حقلًا مخصصًا.');
-      }
       if (fields.length > 80) _fail('الحد الأقصى 80 حقلًا.');
       return fields;
     } on TemplateFailure {
@@ -208,6 +205,7 @@ class DocxEngine {
 
   static Uint8List generate(Uint8List bytes, Map<String, String> values) {
     final fields = inspect(bytes);
+    if (fields.isEmpty) return Uint8List.fromList(bytes);
     for (final key in fields) {
       final value = values[key] ?? '';
       if (value.trim().isEmpty) _fail('أكمل الحقل المطلوب: {{$key}}.');

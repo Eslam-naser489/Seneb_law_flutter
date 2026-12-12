@@ -31,11 +31,27 @@ class _SplashScreenState extends State<SplashScreen> {
     return Scaffold(
       backgroundColor: AppColors.primaryNavy,
       body: Center(
-        child: Lottie.asset(
-          'assets/lottie/splash.json',
-          width: 400,
-          height: 400,
-          fit: BoxFit.contain,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Lottie.asset(
+                'assets/lottie/splash.json',
+                width: 400,
+                height: 400,
+                fit: BoxFit.contain,
+              ),
+            ),
+            const Text(
+              'Seneb',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: AppColors.lightGold,
+                fontSize: 34,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
       ),
     );

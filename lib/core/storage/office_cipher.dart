@@ -164,7 +164,7 @@ class OfficeCipher {
     if (db.select('PRAGMA integrity_check').single.values.single != 'ok' ||
         db.select('PRAGMA foreign_key_check').isNotEmpty ||
         db.userVersion < 2 ||
-        db.userVersion > 6) {
+        db.userVersion > 7) {
       throw const FormatException('نسخة غير سليمة أو إصدار غير مدعوم.');
     }
     final ids = db

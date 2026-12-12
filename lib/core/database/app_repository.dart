@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../security/pin_hasher.dart';
+import '../../features/subscription/subscription_controller.dart';
 import '../../features/lawyers/domain/office_models.dart';
 import '../../features/clients/domain/client_profile.dart';
 import '../../features/search/domain/search_models.dart';
@@ -151,11 +152,13 @@ class AppRepository {
     required String clientId,
     required String caseNumber,
     String? opponentName,
+    DateTime? appointmentAt,
   }) => _writes.run(
     () => casesRepository.addCase(
       clientId: clientId,
       caseNumber: caseNumber,
       opponentName: opponentName,
+      appointmentAt: appointmentAt,
     ),
   );
   Future<List<CaseWithClient>> getCasesWithClients() =>

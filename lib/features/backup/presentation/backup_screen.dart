@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'dart:io';
 import 'archive_picker.dart';
 
@@ -7,10 +8,19 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
-import 'package:seneb_law/app/theme/app_colors.dart';
 import 'package:seneb_law/app/theme/app_widgets.dart';
 import 'package:seneb_law/core/database/app_repository.dart';
 import 'package:seneb_law/core/storage/backup_service.dart';
+
+class RecoveryDetails extends InheritedWidget {
+  const RecoveryDetails({super.key, required this.phrase, required this.pin, required super.child});
+  final String? phrase;
+  final String? pin;
+
+  @override
+  bool updateShouldNotify(RecoveryDetails oldWidget) =>
+      oldWidget.phrase != phrase || oldWidget.pin != pin;
+}
 
 class BackupScreen extends StatefulWidget {
   const BackupScreen({super.key});
@@ -114,11 +124,12 @@ class _BackupScreenState extends State<BackupScreen> {
   @override
   Widget build(BuildContext context) {
     final repository = context.read<AppRepository>();
+    final recovery = context.dependOnInheritedWidgetOfExactType<RecoveryDetails>();
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(title: const Text('النسخ الاحتياطي والتحقق')),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        appBar: AppBar(title: Text(context.bilingual('النسخ الاحتياطي والتحقق', 'Backup and verification'))),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
@@ -129,15 +140,40 @@ class _BackupScreenState extends State<BackupScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AppSectionHeader(title: 'النسخ الاحتياطي والأرشيف'),
-                      const Text(
-                        'احتفظ بملف النسخة المشفرة وعبارة الاستعادة في مكانين منفصلين. تشمل النسخة قاعدة المكتب والمرفقات.',
+                      AppSectionHeader(title: context.bilingual('النسخ الاحتياطي والأرشيف', 'Backup and archive')),
+                      Text(
+                        context.bilingual('احتفظ بملف النسخة المشفرة وعبارة الاستعادة في مكانين منفصلين. تشمل النسخة قاعدة المكتب والمرفقات.', 'Keep the encrypted backup and recovery phrase in separate places. The backup contains office data and attachments.'),
                         style: TextStyle(
-                          color: AppColors.secondaryText,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 13,
                           height: 1.5,
                         ),
                       ),
+                      if (recovery?.phrase != null)
+                        TextButton.icon(
+                          icon: const Icon(Icons.key),
+                          label: Text(context.bilingual('عرض بيانات الاستعادة', 'Show recovery details')),
+                          onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text(ctx.bilingual('بيانات الاستعادة', 'Recovery details')),
+                              content: SingleChildScrollView(child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(ctx.bilingual('عبارة استعادة المكتب', 'Office recovery phrase')),
+                                  SelectableText(recovery!.phrase!, textDirection: TextDirection.ltr),
+                                  if (recovery.pin != null) ...[
+                                    const SizedBox(height: 16),
+                                    Text(ctx.bilingual('رقم المالك لإدارة الفريق', 'Owner PIN for staff management')),
+                                    SelectableText(recovery.pin!, textDirection: TextDirection.ltr),
+                                  ],
+                                ],
+                              )),
+                              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.bilingual('إغلاق','Close')))],
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 20),
                       Row(
                         children: [
@@ -148,7 +184,7 @@ class _BackupScreenState extends State<BackupScreen> {
                                   : () => _run(() => _export(repository)),
                               isLoading: _busy,
                               icon: Icons.backup_outlined,
-                              label: 'إنشاء نسخة احتياطية',
+                              label: context.bilingual('إنشاء نسخة احتياطية', 'Create backup'),
                             ),
                           ),
                         ],
@@ -162,8 +198,8 @@ class _BackupScreenState extends State<BackupScreen> {
                                   ? null
                                   : () => _run(() => _restore(repository)),
                               icon: const Icon(Icons.fact_check_outlined),
-                              label: const Text(
-                                'استعادة تجريبية إلى مجلد جديد',
+                              label: Text(
+                                context.bilingual('استعادة تجريبية إلى مجلد جديد', 'Test restore to a new folder'),
                               ),
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
@@ -175,10 +211,10 @@ class _BackupScreenState extends State<BackupScreen> {
                         ],
                       ),
                       const SizedBox(height: 14),
-                      const Text(
-                        'الاستعادة التجريبية تفحص الملفات وتنسخ البيانات فقط؛ ولا تستبدل القاعدة المفتوحة أو تفعّل الحسابات الجديدة.',
+                      Text(
+                        context.bilingual('الاستعادة التجريبية تفحص الملفات وتنسخ البيانات فقط؛ ولا تستبدل القاعدة المفتوحة أو تفعّل الحسابات الجديدة.', 'A test restore verifies files and copies the data to a separate folder. Your open database and active accounts stay intact.'),
                         style: TextStyle(
-                          color: AppColors.secondaryText,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 12,
                         ),
                       ),
@@ -194,16 +230,16 @@ class _BackupScreenState extends State<BackupScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: AppColors.surface,
+                      color: Theme.of(context).colorScheme.surface,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: const Color(0xFFE2E8F0)),
                     ),
                     child: SelectableText(
                       _message!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
                         height: 1.5,
-                        color: AppColors.primaryText,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ),

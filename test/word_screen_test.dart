@@ -66,8 +66,16 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 200));
       });
       await tester.pumpAndSettle();
-      expect(find.textContaining('أكمل الحقل المطلوب'), findsOneWidget);
+      expect(find.text('أكمل الحقل المطلوب: رقم القضية.'), findsOneWidget);
+      expect(find.text('أكمل الحقل المطلوب: custom_value.'), findsOneWidget);
       expect((tester.widget<TextField>(field)).controller!.text, 'اسم للمستند');
+      expect(await tester.runAsync(() => repo.wordDocuments(client)), isEmpty);
+      final caseField = find.widgetWithText(TextField, 'رقم القضية');
+      await tester.ensureVisible(caseField);
+      await tester.enterText(caseField, '١٢٣/٢٠٢٦');
+      await tester.pumpAndSettle();
+      expect(find.text('أكمل الحقل المطلوب: رقم القضية.'), findsNothing);
+      expect(find.text('أكمل الحقل المطلوب: custom_value.'), findsOneWidget);
       expect(await tester.runAsync(() => repo.wordDocuments(client)), isEmpty);
       await tester.ensureVisible(field);
       await tester.enterText(field, 'اسم معدل');

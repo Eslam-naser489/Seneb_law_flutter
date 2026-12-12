@@ -37,6 +37,37 @@ void main() {
     await db.close();
     await root.delete(recursive: true);
   });
+  test(
+    'plain contracts retain exact contents across edit and reimport',
+    () async {
+      for (final clause in ['البند الأول', 'البند المعدل']) {
+        final bytes = wordFixture(
+          body: '<w:p><w:r><w:t>$clause</w:t></w:r></w:p>',
+          extra: {
+            'word/header1.xml': '<header/>',
+            'word/footer1.xml': '<footer/>',
+          },
+        );
+        final id = await repo.importWordTemplate('عقد عادي', 'عقود', bytes);
+        final saved = await repo.readWordTemplate(id);
+        expect(saved.bytes, orderedEquals(bytes));
+        expect(saved.version, clause == 'البند الأول' ? 1 : 2);
+        final draft = await repo.prepareWord(
+          id,
+          client,
+          values: {},
+          sensitiveReviewed: false,
+        );
+        final document = await repo.finalizeWord(
+          draft,
+          operationKey: id,
+          reviewed: true,
+        );
+        expect(document.bytes, orderedEquals(bytes));
+      }
+    },
+  );
+
   Future<WordDraft> draft() => repo.prepareWord(
     template,
     client,

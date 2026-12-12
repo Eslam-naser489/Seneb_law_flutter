@@ -73,7 +73,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 200));
       });
       await settleDatabase(tester);
-      expect(find.text('راجع نوع الحركة وقيمة المبلغ.'), findsOneWidget);
+      expect(find.text('المبلغ لا يمكن أن يكون صفرًا.'), findsOneWidget);
       expect(find.text('دفعة تجريبية'), findsOneWidget);
       await tester.enterText(fields.at(0), '١٢٣٫٤٥');
       await tester.runAsync(() async {

@@ -1,11 +1,11 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:seneb_law/app/theme/app_colors.dart';
 import 'package:seneb_law/app/theme/app_widgets.dart';
 import 'package:seneb_law/core/database/app_repository.dart';
-import 'package:seneb_law/core/utils/pdf_helper.dart';
+import 'package:seneb_law/features/sessions/presentation/daily_court_roll.dart';
 import 'package:seneb_law/features/sessions/presentation/cubit/sessions_cubit.dart';
 import 'package:seneb_law/features/sessions/presentation/cubit/sessions_state.dart';
 import 'package:seneb_law/l10n/app_localizations.dart';
@@ -26,22 +26,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     context.read<SessionsCubit>().loadDashboardSessions();
   }
 
-  String _formatToday() {
-    try {
-      return DateFormat('EEEE، d MMMM yyyy', 'ar').format(DateTime.now());
-    } catch (_) {
-      final now = DateTime.now();
-      return '${now.day}/${now.month}/${now.year}';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final staffName = widget.workspace?.staff.name ?? 'المحامي';
+    final staffName =
+        widget.workspace?.staff.name ?? context.bilingual('المحامي', 'Lawyer');
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
           l10n.dashboardTitle,
@@ -50,15 +41,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
         actions: [
           if (widget.workspace != null) ...[
             IconButton(
-              tooltip: 'البحث الموحد (Ctrl+K)',
+              tooltip: context.bilingual(
+                'البحث الموحد (Ctrl+K)',
+                'Global search (Ctrl+K)',
+              ),
               icon: const Icon(Icons.search),
               onPressed: () => context.push('/search'),
             ),
             PopupMenuButton<String>(
-              tooltip: 'جلسة المستخدم',
+              tooltip: context.bilingual('جلسة المستخدم', 'User session'),
               child: Container(
                 margin: const EdgeInsetsDirectional.only(start: 6, end: 12),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
@@ -86,25 +83,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
               itemBuilder: (_) => [
                 PopupMenuItem(
                   enabled: false,
-                  child: Text(staffName, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  child: Text(
+                    staffName,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'switch',
                   child: Row(
                     children: [
                       Icon(Icons.switch_account_outlined, size: 18),
                       SizedBox(width: 8),
-                      Text('تبديل المستخدم'),
+                      Text(context.bilingual('تبديل المستخدم', 'Switch user')),
                     ],
                   ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'lock',
                   child: Row(
                     children: [
                       Icon(Icons.lock_outline, size: 18),
                       SizedBox(width: 8),
-                      Text('قفل البرنامج'),
+                      Text(context.bilingual('تسجيل الخروج', 'Sign out')),
                     ],
                   ),
                 ),
@@ -116,7 +116,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: BlocBuilder<SessionsCubit, SessionsState>(
         builder: (context, state) {
           if (state is SessionsLoading) {
-            return const AppLoadingIndicator(message: 'جارٍ تحميل الأجندة...');
+            return AppLoadingIndicator(
+              message: context.bilingual(
+                'جارٍ تحميل الأجندة...',
+                'Loading agenda…',
+              ),
+            );
           }
           if (state is SessionsError) {
             return Center(
@@ -125,13 +130,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                    const Icon(
+                      Icons.error_outline,
+                      size: 48,
+                      color: AppColors.error,
+                    ),
                     const SizedBox(height: 12),
-                    Text('حدث خطأ: ${state.message}', textAlign: TextAlign.center),
+                    Text(
+                      context.bilingual(
+                        'حدث خطأ: ${state.message}',
+                        'Error: ${state.message}',
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
                     const SizedBox(height: 16),
                     OutlinedButton(
-                      onPressed: () => context.read<SessionsCubit>().loadDashboardSessions(),
-                      child: const Text('إعادة المحاولة'),
+                      onPressed: () =>
+                          context.read<SessionsCubit>().loadDashboardSessions(),
+                      child: Text(context.bilingual('إعادة المحاولة', 'Retry')),
                     ),
                   ],
                 ),
@@ -139,8 +155,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             );
           }
 
-          final todaySessions = state is SessionsLoaded ? state.todaySessions : [];
-          final tomorrowSessions = state is SessionsLoaded ? state.tomorrowSessions : [];
+          final todaySessions = state is SessionsLoaded
+              ? state.todaySessions
+              : <SessionWithDetails>[];
+          final tomorrowSessions = state is SessionsLoaded
+              ? state.tomorrowSessions
+              : [];
 
           return ListView(
             padding: const EdgeInsets.all(20),
@@ -172,16 +192,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.premiumGold.withValues(alpha: 0.2),
+                                  color: AppColors.premiumGold.withValues(
+                                    alpha: 0.2,
+                                  ),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
-                                    color: AppColors.premiumGold.withValues(alpha: 0.4),
+                                    color: AppColors.premiumGold.withValues(
+                                      alpha: 0.4,
+                                    ),
                                   ),
                                 ),
-                                child: const Text(
-                                  'مكتب سنيب للمحاماة',
+                                child: Text(
+                                  context.bilingual(
+                                    'مكتب Seneb للمحاماة',
+                                    'Seneb Law Office',
+                                  ),
                                   style: TextStyle(
                                     color: AppColors.lightGold,
                                     fontSize: 12,
@@ -191,7 +221,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                _formatToday(),
+                                MaterialLocalizations.of(
+                                  context,
+                                ).formatFullDate(DateTime.now()),
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.75),
                                   fontSize: 12,
@@ -201,7 +233,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'مرحباً بك، $staffName',
+                            context.bilingual(
+                              'مرحباً بك، $staffName',
+                              'Welcome, $staffName',
+                            ),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 22,
@@ -211,8 +246,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           const SizedBox(height: 6),
                           Text(
                             todaySessions.isEmpty
-                                ? 'لا توجد جلسات مجدولة لليوم. تابع القضايا والمهام الجارية.'
-                                : 'لديك ${todaySessions.length} جلسة مجدولة لليوم في المحاكم.',
+                                ? context.bilingual(
+                                    'لا توجد جلسات مجدولة لليوم. تابع القضايا والمهام الجارية.',
+                                    'No hearings scheduled today. Review active cases and tasks.',
+                                  )
+                                : context.bilingual(
+                                    'لديك ${todaySessions.length} جلسة مجدولة لليوم في المحاكم.',
+                                    'Hearings scheduled today: ${todaySessions.length}.',
+                                  ),
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.85),
                               fontSize: 14,
@@ -243,16 +284,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
               // Quick Actions Bar
               AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'الإجراءات والوصول السريع',
+                    Text(
+                      context.bilingual(
+                        'الإجراءات والوصول السريع',
+                        'Quick actions',
+                      ),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.secondaryText,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -262,14 +309,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         children: [
                           _buildQuickActionButton(
                             icon: Icons.people_outline,
-                            label: 'الموكلين',
+                            label: context.bilingual('الموكلين', 'Clients'),
                             onTap: () => context.push('/clients'),
                             primary: true,
                           ),
                           const SizedBox(width: 8),
                           _buildQuickActionButton(
                             icon: Icons.gavel_outlined,
-                            label: 'القضايا',
+                            label: context.bilingual('القضايا', 'Cases'),
                             onTap: () => context.push('/cases'),
                             primary: true,
                           ),
@@ -277,7 +324,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           if (widget.workspace?.canEdit ?? true) ...[
                             _buildQuickActionButton(
                               icon: Icons.event_available_outlined,
-                              label: 'جلسة جديدة',
+                              label: context.bilingual(
+                                'جلسة جديدة',
+                                'New hearing',
+                              ),
                               onTap: () => context.push('/add-session'),
                               accent: true,
                             ),
@@ -286,15 +336,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           if (widget.workspace?.isOwner ?? true) ...[
                             _buildQuickActionButton(
                               icon: Icons.account_balance_wallet_outlined,
-                              label: 'الخزينة والماليات',
+                              label: context.bilingual(
+                                'الخزينة والماليات',
+                                'Treasury and finance',
+                              ),
                               onTap: () => context.push('/treasury'),
                             ),
                             const SizedBox(width: 8),
                           ],
-                          if (widget.workspace?.canEdit ?? false) ...[
+                          if (widget.workspace?.canReadFinance ?? false) ...[
                             _buildQuickActionButton(
                               icon: Icons.description_outlined,
-                              label: 'قوالب Word',
+                              label: context.bilingual(
+                                'قوالب Word',
+                                'Word templates',
+                              ),
                               onTap: () => context.push('/templates'),
                             ),
                             const SizedBox(width: 8),
@@ -302,7 +358,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           if (widget.workspace?.isOwner ?? false) ...[
                             _buildQuickActionButton(
                               icon: Icons.groups_outlined,
-                              label: 'فريق المكتب',
+                              label: context.bilingual(
+                                'فريق المكتب',
+                                'Office team',
+                              ),
                               onTap: () => context.push('/team'),
                             ),
                             const SizedBox(width: 8),
@@ -310,7 +369,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           if (widget.workspace?.isOwner ?? true)
                             _buildQuickActionButton(
                               icon: Icons.backup_outlined,
-                              label: 'نسخ احتياطي',
+                              label: context.bilingual('نسخ احتياطي', 'Backup'),
                               onTap: () => context.push('/backup'),
                             ),
                         ],
@@ -327,9 +386,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 children: [
                   Expanded(
                     child: _buildKpiCard(
-                      title: 'جلسات اليوم',
+                      title: context.bilingual(
+                        'جلسات اليوم',
+                        'Today’s hearings',
+                      ),
                       count: todaySessions.length.toString(),
-                      subtitle: 'جلسة في المحكمة',
+                      subtitle: context.bilingual(
+                        'جلسة في المحكمة',
+                        'Court hearings',
+                      ),
                       icon: Icons.calendar_today_outlined,
                       color: AppColors.accentBlue,
                     ),
@@ -337,11 +402,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: _buildKpiCard(
-                      title: 'جلسات الغد',
+                      title: context.bilingual(
+                        'جلسات الغد',
+                        'Tomorrow’s hearings',
+                      ),
                       count: tomorrowSessions.length.toString(),
-                      subtitle: tomorrowSessions.isNotEmpty ? 'تنبيه استباقي' : 'لا جلسات غداً',
+                      subtitle: tomorrowSessions.isNotEmpty
+                          ? context.bilingual('تنبيه استباقي', 'Upcoming')
+                          : context.bilingual(
+                              'لا جلسات غداً',
+                              'No hearings tomorrow',
+                            ),
                       icon: Icons.notifications_active_outlined,
-                      color: tomorrowSessions.isNotEmpty ? AppColors.warning : AppColors.secondaryText,
+                      color: tomorrowSessions.isNotEmpty
+                          ? AppColors.warning
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -354,19 +429,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
+                    color: Theme.of(context).colorScheme.errorContainer,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFCA5A5)),
+                    border: Border.all(color: Theme.of(context).colorScheme.error),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 24),
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            color: AppColors.error,
+                            size: 24,
+                          ),
                           const SizedBox(width: 8),
                           Text(
-                            'تنبيه مبكر: ${tomorrowSessions.length} جلسة غداً',
+                            context.bilingual(
+                              'تنبيه مبكر: ${tomorrowSessions.length} جلسة غداً',
+                              'Upcoming hearings tomorrow: ${tomorrowSessions.length}',
+                            ),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -381,16 +463,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           margin: const EdgeInsets.only(bottom: 8),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.surface,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: const Color(0xFFFECACA)),
+                            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                           ),
                           child: Row(
                             children: [
                               CircleAvatar(
                                 radius: 18,
-                                backgroundColor: const Color(0xFFFEE2E2),
-                                child: const Icon(Icons.gavel, size: 18, color: AppColors.error),
+                                backgroundColor: Theme.of(context).colorScheme.errorContainer,
+                                child: const Icon(
+                                  Icons.gavel,
+                                  size: 18,
+                                  color: AppColors.error,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -398,19 +484,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'الموكل: ${item.client.name}',
-                                      style: const TextStyle(
+                                      context.bilingual(
+                                        'الموكل: ${item.client.name}',
+                                        'Client: ${item.client.name}',
+                                      ),
+                                      style: TextStyle(
                                         fontWeight: FontWeight.bold,
                                         fontSize: 14,
-                                        color: AppColors.primaryText,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
                                       'قضية: ${item.caseEntity.caseNumber} · محكمة: ${item.session.courtLocation}${item.session.circleNumber != null ? " · دائرة: ${item.session.circleNumber}" : ""}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
-                                        color: AppColors.secondaryText,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ],
@@ -426,106 +519,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 const SizedBox(height: 24),
               ],
 
-              // Today's Agenda Section
-              AppSectionHeader(
-                title: 'أجندة جلسات اليوم',
-                trailing: todaySessions.isNotEmpty
-                    ? OutlinedButton.icon(
-                        onPressed: () async {
-                          await PdfHelper.printDailyAgenda(
-                            List.from(todaySessions),
-                            'أجندة جلسات اليوم',
-                            DateTime.now(),
-                          );
-                        },
-                        icon: const Icon(Icons.print_outlined, size: 18),
-                        label: const Text('طباعة الأجندة'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        ),
-                      )
-                    : null,
+              DailyCourtRoll(
+                sessions: todaySessions,
+                workspace: widget.workspace,
+                reload: context.read<SessionsCubit>().loadDashboardSessions,
               ),
-
-              if (todaySessions.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(32),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                  ),
-                  child: const AppEmptyState(
-                    icon: Icons.event_available_outlined,
-                    title: 'لا توجد جلسات مسجلة لليوم.',
-                    subtitle: 'جميع جلسات اليوم مكتملة أو لم تُحدد مواعيد بعد.',
-                  ),
-                )
-              else
-                ...todaySessions.map(
-                  (item) => Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 22,
-                            backgroundColor: AppColors.primaryNavy.withValues(alpha: 0.08),
-                            child: const Icon(Icons.gavel, color: AppColors.primaryNavy, size: 22),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        'الموكل: ${item.client.name}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
-                                          color: AppColors.primaryText,
-                                        ),
-                                      ),
-                                    ),
-                                    AppStatusBadge(
-                                      label: item.caseEntity.status,
-                                      color: item.caseEntity.status == 'جارية' || item.caseEntity.status == 'ACTIVE'
-                                          ? AppColors.success
-                                          : AppColors.accentBlue,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'قضية: ${item.caseEntity.caseNumber} · محكمة: ${item.session.courtLocation}',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    color: AppColors.secondaryText,
-                                  ),
-                                ),
-                                if (item.session.decision != null && item.session.decision!.isNotEmpty) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'القرار: ${item.session.decision}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.primaryNavy,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
             ],
           );
         },
@@ -553,8 +551,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       fg = Colors.white;
       border = null;
     } else {
-      bg = AppColors.surface;
-      fg = AppColors.primaryNavy;
+      bg = Theme.of(context).colorScheme.surface;
+      fg = Theme.of(context).colorScheme.primary;
       border = Border.all(color: const Color(0xFFE2E8F0));
     }
 
@@ -600,7 +598,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: const [
@@ -628,9 +626,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.secondaryText,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -645,9 +643,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
                 Text(
                   subtitle,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
-                    color: AppColors.secondaryText,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

@@ -26,6 +26,7 @@ SessionWithDetails _session(int index, {String? decision}) {
       id: 'session-$index',
       caseId: 'case-$index',
       sessionDate: date,
+      timeSpecified: true,
       courtLocation: 'محكمة القاهرة الابتدائية',
       circleNumber: 'الدائرة $index',
       decision: decision ?? 'تأجيل الجلسة لتقديم المستندات',

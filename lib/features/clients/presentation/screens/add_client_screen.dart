@@ -1,3 +1,5 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
+import 'package:seneb_law/core/validation/input_rules.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -53,7 +55,10 @@ class _AddClientScreenState extends State<AddClientScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = 'تعذر تحميل المحامين.';
+        _loadError = context.bilingual(
+          'تعذر تحميل المحامين.',
+          'Could not load lawyers.',
+        );
       });
     }
   }
@@ -79,8 +84,13 @@ class _AddClientScreenState extends State<AddClientScreen> {
       context.pop();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تعذر الحفظ. احتُفظ بالبيانات المدخلة، حاول مرة أخرى.'),
+        SnackBar(
+          content: Text(
+            context.bilingual(
+              'تعذر الحفظ. احتُفظ بالبيانات المدخلة، حاول مرة أخرى.',
+              'Could not save. Your entries were kept. Try again.',
+            ),
+          ),
         ),
       );
     }
@@ -91,7 +101,9 @@ class _AddClientScreenState extends State<AddClientScreen> {
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
-        appBar: AppBar(title: const Text('إضافة موكل جديد')),
+        appBar: AppBar(
+          title: Text(context.bilingual('إضافة موكل جديد', 'Add client')),
+        ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _loadError != null
@@ -102,7 +114,7 @@ class _AddClientScreenState extends State<AddClientScreen> {
                     Text(_loadError!),
                     TextButton(
                       onPressed: _loadLawyers,
-                      child: const Text('إعادة المحاولة'),
+                      child: Text(context.bilingual('إعادة المحاولة', 'Retry')),
                     ),
                   ],
                 ),
@@ -116,37 +128,48 @@ class _AddClientScreenState extends State<AddClientScreen> {
                       padding: const EdgeInsets.all(24.0),
                       child: Form(
                         key: _formKey,
+                        autovalidateMode: AutovalidateMode.onUserInteraction,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const AppSectionHeader(title: 'بيانات الموكل الأساسية'),
+                            AppSectionHeader(
+                              title: context.bilingual(
+                                'بيانات الموكل الأساسية',
+                                'Client details',
+                              ),
+                            ),
                             TextFormField(
                               controller: _nameController,
-                              decoration: const InputDecoration(
-                                labelText: 'اسم الموكل',
+                              decoration: InputDecoration(
+                                labelText: context.bilingual(
+                                  'اسم الموكل',
+                                  'Client name',
+                                ),
                                 prefixIcon: Icon(Icons.person_outline),
                               ),
-                              validator: (value) {
-                                if (value == null || value.trim().isEmpty) {
-                                  return 'برجاء إدخال اسم الموكل';
-                                }
-                                return null;
-                              },
+                              validator: InputRules.name,
                             ),
                             const SizedBox(height: 16),
                             TextFormField(
+                              validator: InputRules.phone,
                               controller: _phoneController,
                               keyboardType: TextInputType.phone,
-                              decoration: const InputDecoration(
-                                labelText: 'رقم الهاتف (اختياري)',
+                              decoration: InputDecoration(
+                                labelText: context.bilingual(
+                                  'رقم الهاتف (اختياري)',
+                                  'Phone number (optional)',
+                                ),
                                 prefixIcon: Icon(Icons.phone_outlined),
                               ),
                             ),
                             const SizedBox(height: 16),
                             DropdownButtonFormField<String>(
                               initialValue: _selectedLawyerId,
-                              decoration: const InputDecoration(
-                                labelText: 'المحامي المسؤول',
+                              decoration: InputDecoration(
+                                labelText: context.bilingual(
+                                  'المحامي المسؤول',
+                                  'Assigned lawyer',
+                                ),
                                 prefixIcon: Icon(Icons.gavel_outlined),
                               ),
                               items: _lawyers.map((lawyer) {
@@ -165,7 +188,10 @@ class _AddClientScreenState extends State<AddClientScreen> {
                             AppButton(
                               onPressed: _saving ? null : _saveClient,
                               isLoading: _saving,
-                              label: 'حفظ بيانات الموكل',
+                              label: context.bilingual(
+                                'حفظ بيانات الموكل',
+                                'Save client',
+                              ),
                               icon: Icons.check,
                             ),
                           ],

@@ -81,7 +81,7 @@ void main() {
       expect(transaction, originalTransaction);
       expect(
         (await db.customSelect('PRAGMA user_version').get()).single.data.values,
-        [6],
+        [7],
       );
       expect(await db.customSelect('PRAGMA foreign_key_check').get(), isEmpty);
       expect(

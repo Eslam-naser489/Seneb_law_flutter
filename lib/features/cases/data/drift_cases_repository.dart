@@ -55,6 +55,7 @@ class DriftCasesRepository implements CasesRepository {
     required String clientId,
     required String caseNumber,
     String? opponentName,
+    DateTime? appointmentAt,
   }) async {
     final id = _uuid.v4();
 
@@ -66,6 +67,7 @@ class DriftCasesRepository implements CasesRepository {
             clientId: clientId,
             caseNumber: caseNumber,
             opponentName: Value(opponentName),
+            appointmentAt: Value(appointmentAt),
           ),
         );
 

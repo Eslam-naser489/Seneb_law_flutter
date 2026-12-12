@@ -2,23 +2,15 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 
 const _primaryNavy = AppColors.primaryNavy;
-const _surface = AppColors.surface;
-const _primaryText = AppColors.primaryText;
-const _secondaryText = AppColors.secondaryText;
 const _accentBlue = AppColors.accentBlue;
 const _error = AppColors.error;
 
 const _borderColor = Color(0xFFE2E8F0);
-const _fieldFill = Color(0xFFF8FAFC);
 
 // ─── 1. AppSectionHeader ──────────────────────────────────────────────────────
 
 class AppSectionHeader extends StatelessWidget {
-  const AppSectionHeader({
-    super.key,
-    required this.title,
-    this.trailing,
-  });
+  const AppSectionHeader({super.key, required this.title, this.trailing});
 
   final String title;
   final Widget? trailing;
@@ -33,10 +25,10 @@ class AppSectionHeader extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: _primaryText,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
           ),
@@ -50,11 +42,7 @@ class AppSectionHeader extends StatelessWidget {
 // ─── 2. AppStatusBadge ────────────────────────────────────────────────────────
 
 class AppStatusBadge extends StatelessWidget {
-  const AppStatusBadge({
-    super.key,
-    required this.label,
-    required this.color,
-  });
+  const AppStatusBadge({super.key, required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -106,15 +94,17 @@ class AppEmptyState extends StatelessWidget {
           Icon(
             icon,
             size: 56,
-            color: _secondaryText.withValues(alpha: 0.4),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 16),
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w500,
-              color: _secondaryText,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             textAlign: TextAlign.center,
           ),
@@ -124,7 +114,9 @@ class AppEmptyState extends StatelessWidget {
               subtitle!,
               style: TextStyle(
                 fontSize: 14,
-                color: _secondaryText.withValues(alpha: 0.7),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
               ),
               textAlign: TextAlign.center,
             ),
@@ -138,10 +130,7 @@ class AppEmptyState extends StatelessWidget {
 // ─── 4. AppLoadingIndicator ───────────────────────────────────────────────────
 
 class AppLoadingIndicator extends StatelessWidget {
-  const AppLoadingIndicator({
-    super.key,
-    this.message,
-  });
+  const AppLoadingIndicator({super.key, this.message});
 
   final String? message;
 
@@ -159,9 +148,9 @@ class AppLoadingIndicator extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               message!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
-                color: _secondaryText,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
             ),
@@ -188,16 +177,13 @@ class AppCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = Padding(
-      padding: padding,
-      child: child,
-    );
+    final content = Padding(padding: padding, child: child);
 
     return Container(
       decoration: BoxDecoration(
-        color: _surface,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: _borderColor),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: onTap != null
@@ -262,16 +248,26 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const baseDecoration = InputDecoration(
-      filled: true,
-      fillColor: _fieldFill,
-      border: _defaultBorder,
-      enabledBorder: _defaultBorder,
-      focusedBorder: _focusedBorder,
-      errorBorder: _errorBorder,
-      focusedErrorBorder: _errorBorder,
-      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    );
+    final theme = Theme.of(context);
+    final baseDecoration = theme.brightness == Brightness.dark
+        ? InputDecoration(
+            filled: true,
+            fillColor: theme.colorScheme.surfaceContainerHighest,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
+          )
+        : const InputDecoration(
+            filled: true,
+            fillColor: Color(0xFFF8FAFC),
+            border: _defaultBorder,
+            enabledBorder: _defaultBorder,
+            focusedBorder: _focusedBorder,
+            errorBorder: _errorBorder,
+            focusedErrorBorder: _errorBorder,
+            contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          );
 
     final merged = decoration != null
         ? baseDecoration.copyWith(
@@ -397,11 +393,7 @@ class AppButton extends StatelessWidget {
     } else if (icon != null) {
       child = Row(
         mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18),
-          const SizedBox(width: 8),
-          Text(label),
-        ],
+        children: [Icon(icon, size: 18), const SizedBox(width: 8), Text(label)],
       );
     } else {
       child = Text(label);

@@ -43,6 +43,12 @@ final class Money {
   String toDecimalString() =>
       _formatDecimal(BigInt.from(amountMinor), 2, trimTrailingZeros: false);
 
+  /// Plain text for input fields: 1500 instead of 1500.00.
+  String toInputString() {
+    final text = toDecimalString();
+    return text.endsWith('.00') ? text.substring(0, text.length - 3) : text;
+  }
+
   void _requireSameCurrency(Money other) {
     if (currency != other.currency) {
       throw ArgumentError('لا يمكن دمج عملتين مختلفتين.');

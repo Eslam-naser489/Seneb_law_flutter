@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:printing/printing.dart';
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 
 class FinancePreview extends StatelessWidget {
   const FinancePreview({
@@ -15,7 +16,7 @@ class FinancePreview extends StatelessWidget {
   final Future<void> Function() authorize;
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('معاينة المستند المالي')),
+    appBar: AppBar(title: Text(context.bilingual('معاينة المستند المالي', 'Financial document preview'))),
     body: PdfPreview(
       build: (_) async {
         await authorize();
@@ -28,13 +29,15 @@ class FinancePreview extends StatelessWidget {
       canDebug: false,
       actions: [
         IconButton(
-          tooltip: 'حفظ PDF',
+          tooltip: context.bilingual('حفظ PDF', 'Save PDF'),
           icon: const Icon(Icons.save_alt),
           onPressed: () async {
+            final dialogTitle = context.bilingual('حفظ مستند مالي', 'Save financial document');
+            final saveError = context.bilingual('تعذر الحفظ. تحقق من الجلسة ومكان الملف.', 'Could not save. Check the session and file location.');
             try {
               await authorize();
               await FilePicker.saveFile(
-                dialogTitle: 'حفظ مستند مالي',
+                dialogTitle: dialogTitle,
                 fileName: name,
                 mimeType: 'application/pdf',
                 bytes: bytes,
@@ -42,16 +45,14 @@ class FinancePreview extends StatelessWidget {
             } catch (_) {
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('تعذر الحفظ. تحقق من الجلسة ومكان الملف.'),
-                  ),
+                  SnackBar(content: Text(saveError)),
                 );
               }
             }
           },
         ),
         IconButton(
-          tooltip: 'طباعة',
+          tooltip: context.bilingual('طباعة', 'Print'),
           icon: const Icon(Icons.print),
           onPressed: () async {
             try {
@@ -67,7 +68,7 @@ class FinancePreview extends StatelessWidget {
               if (context.mounted) {
                 ScaffoldMessenger.of(
                   context,
-                ).showSnackBar(const SnackBar(content: Text('تعذرت الطباعة.')));
+                ).showSnackBar(SnackBar(content: Text(context.bilingual('تعذرت الطباعة.', 'Printing failed.'))));
               }
             }
           },

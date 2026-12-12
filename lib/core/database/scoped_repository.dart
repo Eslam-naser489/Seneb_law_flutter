@@ -10,10 +10,12 @@ class ScopedAppRepository extends AppRepository {
   OfficeLawyerEntity get staff => session.person;
   bool get isOwner => session.role == OfficeRole.owner;
   bool get canEdit =>
-      isOwner ||
-      session.role == OfficeRole.partner ||
+      !SubscriptionGuard.readOnly &&
+      (isOwner ||
+          session.role == OfficeRole.partner ||
+          session.role == OfficeRole.lawyer);
+  bool get canReadFinance => isOwner || session.role == OfficeRole.partner ||
       session.role == OfficeRole.lawyer;
-  bool get canReadFinance => canEdit;
 
   Future<T> _read<T>(Future<T> Function() operation) async {
     await _access._validate(session);
@@ -22,10 +24,13 @@ class ScopedAppRepository extends AppRepository {
     return result;
   }
 
-  Future<T> _write<T>(Future<T> Function() operation, {bool owner = false}) =>
+  Future<T> _write<T>(Future<T> Function() operation, {bool owner = false, bool backup = false}) =>
       _access._base._writes.run(() async {
         await _access._validate(session);
-        if (owner ? !isOwner : !canEdit) _deny();
+        if (!backup && SubscriptionGuard.readOnly) {
+          throw const OfficeFailure(SubscriptionGuard.message);
+        }
+        if (owner ? !isOwner : !canReadFinance) _deny();
         return runZoned(operation, zoneValues: {auditActorKey: staff.id});
       });
 
@@ -100,7 +105,7 @@ class ScopedAppRepository extends AppRepository {
 
   @override
   Future<BackupResult> createBackup(Directory destinationRoot) =>
-      _write(() => super.createBackup(destinationRoot), owner: true);
+      _write(() => super.createBackup(destinationRoot), owner: true, backup: true);
 
   Future<File> exportVault(Directory destination) => _write(() async {
     final root = await _resolveStorageRoot();
@@ -112,14 +117,14 @@ class ScopedAppRepository extends AppRepository {
       root,
       destination,
     );
-  }, owner: true);
+  }, owner: true, backup: true);
 
   Future<Directory> verifyVault(File file, Directory output) =>
       _write(() async {
         final cipher = _db.officeCipher;
         if (cipher == null) throw StateError('قاعدة غير مشفرة');
         return cipher.restore(file, output);
-      }, owner: true);
+      }, owner: true, backup: true);
 
   Future<Directory> restoreBackupIsolated(
     Directory backup,
@@ -130,6 +135,7 @@ class ScopedAppRepository extends AppRepository {
       destination: destination,
     ),
     owner: true,
+    backup: true,
   );
 
   @override
@@ -195,6 +201,7 @@ class ScopedAppRepository extends AppRepository {
     required String clientId,
     required String caseNumber,
     String? opponentName,
+    DateTime? appointmentAt,
   }) => _write(() async {
     final client = await _fullClient(clientId);
     if (client == null || client.isArchived) _deny();
@@ -202,6 +209,7 @@ class ScopedAppRepository extends AppRepository {
       clientId: clientId,
       caseNumber: caseNumber,
       opponentName: opponentName,
+      appointmentAt: appointmentAt,
     );
   });
 
@@ -292,6 +300,149 @@ class ScopedAppRepository extends AppRepository {
     await super.updateSessionDecision(sessionId, decision, reason: reason);
   });
 
+  // A hearing can produce one adjournment, including after a save is retried.
+  String _adjournmentId(String sessionId) =>
+      const Uuid().v5('48b82ac6-c297-4df1-87d2-583717168181', sessionId);
+
+  Future<void> recordHearingResult({
+    required String sessionId,
+    required int revision,
+    required String decision,
+    required String reason,
+    DateTime? nextDate,
+    bool nextTimeSpecified = false,
+    int? nextRevision,
+  }) => _write(
+    () => _db.transaction(() async {
+      final s = _db.sessions;
+      final old =
+          await (_db.select(s)
+                ..where((t) => t.id.equals(sessionId) & t.deletedAt.isNull()))
+              .getSingleOrNull();
+      if (old == null) _deny();
+      await _case(old.caseId);
+      if (old.revision != revision) {
+        throw const OfficeFailure(
+          'تغيرت الجلسة. افتح الرول مجددًا ثم راجع القرار.',
+        );
+      }
+      if (decision.trim().isEmpty || reason.trim().isEmpty) {
+        throw const OfficeFailure('اكتب قرار الجلسة وسبب التسجيل.');
+      }
+      await super.updateSessionDecision(sessionId, decision, reason: reason);
+      if (nextDate == null) return;
+      final day = DateTime(nextDate.year, nextDate.month, nextDate.day);
+      final previous = old.sessionDate.toLocal();
+      if (!day.isAfter(DateTime(previous.year, previous.month, previous.day))) {
+        throw const OfficeFailure('ميعاد التأجيل يجب أن يكون بعد يوم الجلسة.');
+      }
+      final id = _adjournmentId(sessionId);
+      final followUp = await (_db.select(
+        s,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (followUp?.revision != nextRevision ||
+          (followUp != null &&
+              (followUp.caseId != old.caseId || followUp.deletedAt != null))) {
+        throw const OfficeFailure('تغير ميعاد التأجيل. افتح الرول مجددًا.');
+      }
+      if (followUp != null) {
+        if (followUp.sessionDate.isAtSameMomentAs(nextDate) && followUp.timeSpecified == nextTimeSpecified) {
+          return;
+        }
+        if ((followUp.decision ?? '').isNotEmpty) {
+          throw const OfficeFailure('تم تسجيل قرار للجلسة التالية بالفعل.');
+        }
+        await (_db.update(s)..where((t) => t.id.equals(id))).write(
+          SessionsCompanion(
+            sessionDate: Value(nextDate),
+            timeSpecified: Value(nextTimeSpecified),
+            revision: Value(followUp.revision + 1),
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
+      } else {
+        await _db
+            .into(s)
+            .insert(
+              SessionsCompanion.insert(
+                id: id,
+                caseId: old.caseId,
+                sessionDate: nextDate,
+                timeSpecified: Value(nextTimeSpecified),
+                courtLocation: old.courtLocation,
+                circleNumber: Value(old.circleNumber),
+              ),
+            );
+      }
+      final saved = await (_db.select(
+        s,
+      )..where((t) => t.id.equals(id))).getSingle();
+      await recordChange(
+        _db,
+        entityType: 'SESSION',
+        entityId: id,
+        action: 'ADJOURNMENT',
+        reason: reason,
+        before: followUp?.toJson(),
+        after: {...saved.toJson(), 'previousSessionId': sessionId},
+      );
+    }),
+  );
+
+  Future<void> setCaseAppointment(String id, DateTime? previous, DateTime? value) => _write(() async {
+    await _db.transaction(() async {
+      final old = await _case(id);
+      if (old.appointmentAt != previous) throw const OfficeFailure('تغير موعد القضية، أعد فتح الصفحة.');
+      await (_db.update(_db.cases)..where((t) => t.id.equals(id))).write(
+        CasesCompanion(appointmentAt: Value(value), revision: Value(old.revision + 1), updatedAt: Value(DateTime.now())));
+      await recordChange(_db, entityType: 'CASE', entityId: id, action: 'APPOINTMENT',
+          reason: 'تعديل موعد القضية', before: old.toJson(), after: (await _case(id)).toJson());
+    });
+  });
+
+  Future<void> setHearingAppointment(SessionEntity old, DateTime value) => _write(() async {
+    await _db.transaction(() async {
+      await _case(old.caseId);
+      final changed = await (_db.update(_db.sessions)..where((t) =>
+          t.id.equals(old.id) & t.caseId.equals(old.caseId) & t.revision.equals(old.revision) & t.deletedAt.isNull())).write(
+        SessionsCompanion(sessionDate: Value(value), timeSpecified: const Value(true),
+          revision: Value(old.revision + 1), updatedAt: Value(DateTime.now())));
+      if (changed != 1) throw const OfficeFailure('تغيرت الجلسة، أعد فتح الصفحة.');
+      await recordChange(_db, entityType: 'SESSION', entityId: old.id, action: 'APPOINTMENT',
+          reason: 'تعديل موعد الجلسة', before: old.toJson(), after: {'sessionDate': value.toIso8601String()});
+    });
+  });
+
+  Future<List<DateTime>> upcomingCaseDates(DateTime today) => _read(() async {
+    final c = _db.cases;
+    final clients = _db.clients;
+    final query = _db.selectOnly(c)..addColumns([c.appointmentAt])
+      ..join([innerJoin(clients, clients.id.equalsExp(c.clientId))])
+      ..where(_caseScope(c) & clients.deletedAt.isNull() & clients.isArchived.equals(false) &
+          c.statusCode.isNotIn(['CLOSED', 'ARCHIVED']) & c.appointmentAt.isBiggerOrEqualValue(today));
+    return query.map((r) => r.read(c.appointmentAt)!).get();
+  });
+
+  Future<List<DateTime>> upcomingHearingDates(DateTime today) => _read(() async {
+    final s = _db.sessions;
+    final c = _db.cases;
+    final clients = _db.clients;
+    final query = _db.selectOnly(s)
+      ..addColumns([s.sessionDate, s.timeSpecified])
+      ..join([
+        innerJoin(c, c.id.equalsExp(s.caseId)),
+        innerJoin(clients, clients.id.equalsExp(c.clientId)),
+      ])
+      ..where(_caseScope(c) & clients.deletedAt.isNull() &
+          clients.isArchived.equals(false) & s.deletedAt.isNull() &
+          s.sessionDate.isBiggerOrEqualValue(today));
+    return query.map((row) {
+      final date = row.read(s.sessionDate)!;
+      return row.read(s.timeSpecified) == true || date.hour != 0 || date.minute != 0
+          ? date : DateTime(date.year, date.month, date.day, 9);
+    }).get();
+  });
+
   Future<List<SessionWithDetails>> _agenda(int offset) => _read(() async {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day + offset);
@@ -314,10 +465,29 @@ class ScopedAppRepository extends AppRepository {
           s.sessionDate.isSmallerThanValue(end),
     );
     query.orderBy([OrderingTerm.asc(s.sessionDate)]);
-    return (await query.get()).map((row) {
+    final rows = await query.get();
+    final nextIds = rows
+        .map((row) => _adjournmentId(row.readTable(s).id))
+        .toList();
+    final nextById = <String, SessionEntity>{};
+    for (var i = 0; i < nextIds.length; i += 400) {
+      final next =
+          await (_db.select(s)..where(
+                (t) =>
+                    t.id.isIn(nextIds.skip(i).take(400)) & t.deletedAt.isNull(),
+              ))
+              .get();
+      for (final hearing in next) {
+        nextById[hearing.id] = hearing;
+      }
+    }
+    return rows.map((row) {
       final client = row.readTable(clients);
+      final hearing = row.readTable(s);
+      final next = nextById[_adjournmentId(hearing.id)];
       return SessionWithDetails(
-        session: row.readTable(s),
+        session: hearing,
+        nextHearing: next?.caseId == hearing.caseId ? next : null,
         caseEntity: row.readTable(c),
         client: row.read(full)! ? client : _maskedClient(client),
       );

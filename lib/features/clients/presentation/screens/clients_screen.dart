@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -36,28 +37,43 @@ class _ClientsScreenState extends State<ClientsScreen> {
     final workspace = repo is ScopedAppRepository ? repo : null;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('إدارة الموكلين', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text(
+          context.bilingual('إدارة الموكلين', 'Clients'),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
       ),
       body: Column(
         children: [
           // Professional Search Bar Container
           Container(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            color: AppColors.surface,
+            color: Theme.of(context).colorScheme.surface,
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _searchController,
                     decoration: InputDecoration(
-                      hintText: 'ابحث باسم الموكل أو رقم الهاتف...',
-                      hintStyle: const TextStyle(color: AppColors.secondaryText, fontSize: 14),
-                      prefixIcon: const Icon(Icons.search, color: AppColors.secondaryText),
+                      hintText: context.bilingual(
+                        'ابحث باسم الموكل أو رقم الهاتف...',
+                        'Search by client name or phone number…',
+                      ),
+                      hintStyle: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 14,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear, size: 20, color: AppColors.secondaryText),
+                              icon: Icon(
+                                Icons.clear,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
                               onPressed: () {
                                 _searchController.clear();
                                 context.read<ClientsCubit>().searchClients('');
@@ -66,8 +82,11 @@ class _ClientsScreenState extends State<ClientsScreen> {
                             )
                           : null,
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      fillColor: Theme.of(context).inputDecorationTheme.fillColor,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -78,7 +97,10 @@ class _ClientsScreenState extends State<ClientsScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: AppColors.accentBlue, width: 1.5),
+                        borderSide: const BorderSide(
+                          color: AppColors.accentBlue,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                     onChanged: (value) {
@@ -97,7 +119,12 @@ class _ClientsScreenState extends State<ClientsScreen> {
             child: BlocBuilder<ClientsCubit, ClientsState>(
               builder: (context, state) {
                 if (state is ClientsLoading) {
-                  return const AppLoadingIndicator(message: 'جارٍ تحميل الموكلين...');
+                  return AppLoadingIndicator(
+                    message: context.bilingual(
+                      'جارٍ تحميل الموكلين...',
+                      'Loading clients…',
+                    ),
+                  );
                 } else if (state is ClientsError) {
                   return Center(
                     child: Padding(
@@ -105,13 +132,25 @@ class _ClientsScreenState extends State<ClientsScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                          const Icon(
+                            Icons.error_outline,
+                            size: 48,
+                            color: AppColors.error,
+                          ),
                           const SizedBox(height: 12),
-                          Text('حدث خطأ: ${state.message}'),
+                          Text(
+                            context.bilingual(
+                              'حدث خطأ: ${state.message}',
+                              'Error: ${state.message}',
+                            ),
+                          ),
                           const SizedBox(height: 16),
                           OutlinedButton(
-                            onPressed: () => context.read<ClientsCubit>().loadClients(),
-                            child: const Text('إعادة المحاولة'),
+                            onPressed: () =>
+                                context.read<ClientsCubit>().loadClients(),
+                            child: Text(
+                              context.bilingual('إعادة المحاولة', 'Retry'),
+                            ),
                           ),
                         ],
                       ),
@@ -124,17 +163,29 @@ class _ClientsScreenState extends State<ClientsScreen> {
                         padding: const EdgeInsets.all(32),
                         child: AppEmptyState(
                           icon: Icons.person_search_outlined,
-                          title: 'لا يوجد موكلين مطابقين للبحث',
+                          title: context.bilingual(
+                            'لا يوجد موكلين مطابقين للبحث',
+                            'No matching clients',
+                          ),
                           subtitle: _searchController.text.isNotEmpty
-                              ? 'جرّب البحث بكلمات أخرى أو تحقق من كتابة الاسم.'
-                              : 'ابدأ بإضافة أول موكل إلى قاعدة البيانات.',
+                              ? context.bilingual(
+                                  'جرّب البحث بكلمات أخرى أو تحقق من كتابة الاسم.',
+                                  'Try a different search or check the spelling.',
+                                )
+                              : context.bilingual(
+                                  'ابدأ بإضافة أول موكل إلى قاعدة البيانات.',
+                                  'Add your first client to get started.',
+                                ),
                         ),
                       ),
                     );
                   }
 
                   return ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     itemCount: state.clients.length,
                     itemBuilder: (context, index) {
                       final client = state.clients[index];
@@ -142,7 +193,10 @@ class _ClientsScreenState extends State<ClientsScreen> {
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
                           onTap: workspace == null
                               ? null
                               : () async {
@@ -155,9 +209,13 @@ class _ClientsScreenState extends State<ClientsScreen> {
                                 },
                           leading: CircleAvatar(
                             radius: 22,
-                            backgroundColor: AppColors.primaryNavy.withValues(alpha: 0.08),
+                            backgroundColor: AppColors.primaryNavy.withValues(
+                              alpha: 0.08,
+                            ),
                             child: Text(
-                              client.name.isNotEmpty ? client.name.characters.first : 'م',
+                              client.name.isNotEmpty
+                                  ? client.name.characters.first
+                                  : 'م',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.primaryNavy,
@@ -167,41 +225,60 @@ class _ClientsScreenState extends State<ClientsScreen> {
                           ),
                           title: Text(
                             client.name,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 15,
-                              color: AppColors.primaryText,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                           ),
                           subtitle: Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: Row(
                               children: [
-                                const Icon(Icons.phone_outlined, size: 14, color: AppColors.secondaryText),
+                                Icon(
+                                  Icons.phone_outlined,
+                                  size: 14,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  client.phone != null && client.phone!.trim().isNotEmpty
+                                  client.phone != null &&
+                                          client.phone!.trim().isNotEmpty
                                       ? client.phone!
-                                      : 'لا يوجد هاتف مسجل',
-                                  textDirection: client.phone != null ? TextDirection.ltr : null,
-                                  style: const TextStyle(
+                                      : context.bilingual(
+                                          'لا يوجد هاتف مسجل',
+                                          'No phone number recorded',
+                                        ),
+                                  textDirection: client.phone != null
+                                      ? TextDirection.ltr
+                                      : null,
+                                  style: TextStyle(
                                     fontSize: 13,
-                                    color: AppColors.secondaryText,
+                                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ],
                             ),
                           ),
                           trailing: workspace != null
-                              ? const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.secondaryText)
+                              ? Icon(
+                                  Icons.arrow_forward_ios,
+                                  size: 14,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                )
                               : IconButton(
                                   icon: const Icon(
                                     Icons.archive_outlined,
                                     color: AppColors.error,
                                   ),
-                                  tooltip: 'أرشفة الموكل',
+                                  tooltip: context.bilingual(
+                                    'أرشفة الموكل',
+                                    'Archive client',
+                                  ),
                                   onPressed: () {
-                                    context.read<ClientsCubit>().archiveClient(client.id);
+                                    context.read<ClientsCubit>().archiveClient(
+                                      client.id,
+                                    );
                                   },
                                 ),
                         ),
@@ -222,7 +299,10 @@ class _ClientsScreenState extends State<ClientsScreen> {
           : FloatingActionButton.extended(
               onPressed: () => context.push('/add-client'),
               icon: const Icon(Icons.person_add_outlined),
-              label: const Text('موكل جديد', style: TextStyle(fontWeight: FontWeight.w600)),
+              label: Text(
+                context.bilingual('موكل جديد', 'New client'),
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
     );
   }

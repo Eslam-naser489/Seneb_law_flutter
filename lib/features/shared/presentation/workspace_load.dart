@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'package:flutter/material.dart';
 
 import '../../lawyers/domain/office_models.dart';
@@ -27,9 +28,17 @@ class WorkspaceLoad<T> extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                error is OfficeFailure ? error.message : 'تعذر تحميل البيانات.',
+                error is OfficeFailure
+                    ? error.message
+                    : context.bilingual(
+                        'تعذر تحميل البيانات.',
+                        'Could not load data.',
+                      ),
               ),
-              TextButton(onPressed: retry, child: const Text('إعادة المحاولة')),
+              TextButton(
+                onPressed: retry,
+                child: Text(context.bilingual('إعادة المحاولة', 'Retry')),
+              ),
             ],
           ),
         );

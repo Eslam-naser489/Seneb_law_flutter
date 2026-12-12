@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -41,7 +42,7 @@ class _CasesScreenState extends State<CasesScreen> {
         return AppColors.warning;
       case 'منتهية':
       case 'CLOSED':
-        return AppColors.secondaryText;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
       case 'مؤرشفة':
       case 'ARCHIVED':
         return const Color(0xFF6B7280);
@@ -56,15 +57,19 @@ class _CasesScreenState extends State<CasesScreen> {
     final workspace = repo is ScopedAppRepository ? repo : null;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('إدارة القضايا', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        title: Text(
+          context.bilingual('إدارة القضايا', 'Cases'),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
         actions: [
           if (workspace != null)
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 12),
               child: FilterChip(
-                label: const Text('قضاياي المسندة'),
+                label: Text(
+                  context.bilingual('قضاياي المسندة', 'Assigned to me'),
+                ),
                 selected: _mine,
                 selectedColor: Colors.white,
                 checkmarkColor: AppColors.primaryNavy,
@@ -75,7 +80,9 @@ class _CasesScreenState extends State<CasesScreen> {
                 ),
                 backgroundColor: Colors.white.withValues(alpha: 0.15),
                 side: BorderSide(
-                  color: _mine ? Colors.white : Colors.white.withValues(alpha: 0.3),
+                  color: _mine
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.3),
                 ),
                 onSelected: (value) {
                   setState(() => _mine = value);
@@ -90,19 +97,32 @@ class _CasesScreenState extends State<CasesScreen> {
           // Search & Filter Bar
           Container(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            color: AppColors.surface,
+            color: Theme.of(context).colorScheme.surface,
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _searchController,
                     decoration: InputDecoration(
-                      hintText: 'ابحث برقم القضية أو اسم الموكل أو الخصم...',
-                      hintStyle: const TextStyle(color: AppColors.secondaryText, fontSize: 14),
-                      prefixIcon: const Icon(Icons.search, color: AppColors.secondaryText),
+                      hintText: context.bilingual(
+                        'ابحث برقم القضية أو اسم الموكل أو الخصم...',
+                        'Search by case number, client, or opposing party…',
+                      ),
+                      hintStyle: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 14,
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       suffixIcon: _searchController.text.isNotEmpty
                           ? IconButton(
-                              icon: const Icon(Icons.clear, size: 20, color: AppColors.secondaryText),
+                              icon: Icon(
+                                Icons.clear,
+                                size: 20,
+                                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                              ),
                               onPressed: () {
                                 _searchController.clear();
                                 context.read<CasesCubit>().searchCases('');
@@ -111,8 +131,11 @@ class _CasesScreenState extends State<CasesScreen> {
                             )
                           : null,
                       filled: true,
-                      fillColor: const Color(0xFFF8FAFC),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      fillColor: Theme.of(context).inputDecorationTheme.fillColor,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                         borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
@@ -123,7 +146,10 @@ class _CasesScreenState extends State<CasesScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
-                        borderSide: const BorderSide(color: AppColors.accentBlue, width: 1.5),
+                        borderSide: const BorderSide(
+                          color: AppColors.accentBlue,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                     onChanged: (value) {
@@ -142,7 +168,12 @@ class _CasesScreenState extends State<CasesScreen> {
             child: BlocBuilder<CasesCubit, CasesState>(
               builder: (context, state) {
                 if (state is CasesLoading) {
-                  return const AppLoadingIndicator(message: 'جارٍ تحميل القضايا...');
+                  return AppLoadingIndicator(
+                    message: context.bilingual(
+                      'جارٍ تحميل القضايا...',
+                      'Loading cases…',
+                    ),
+                  );
                 }
                 if (state is CasesError) {
                   return Center(
@@ -151,13 +182,25 @@ class _CasesScreenState extends State<CasesScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+                          const Icon(
+                            Icons.error_outline,
+                            size: 48,
+                            color: AppColors.error,
+                          ),
                           const SizedBox(height: 12),
-                          Text('حدث خطأ: ${state.message}'),
+                          Text(
+                            context.bilingual(
+                              'حدث خطأ: ${state.message}',
+                              'Error: ${state.message}',
+                            ),
+                          ),
                           const SizedBox(height: 16),
                           OutlinedButton(
-                            onPressed: () => context.read<CasesCubit>().loadCases(),
-                            child: const Text('إعادة المحاولة'),
+                            onPressed: () =>
+                                context.read<CasesCubit>().loadCases(),
+                            child: Text(
+                              context.bilingual('إعادة المحاولة', 'Retry'),
+                            ),
                           ),
                         ],
                       ),
@@ -172,17 +215,29 @@ class _CasesScreenState extends State<CasesScreen> {
                         padding: const EdgeInsets.all(32),
                         child: AppEmptyState(
                           icon: Icons.gavel_outlined,
-                          title: 'لا توجد قضايا مطابقة للبحث',
+                          title: context.bilingual(
+                            'لا توجد قضايا مطابقة للبحث',
+                            'No matching cases',
+                          ),
                           subtitle: _searchController.text.isNotEmpty
-                              ? 'تحقق من رقم القضية أو اسم الموكل وجرب مرة أخرى.'
-                              : 'ابدأ بتسجيل أول قضية للمكتب.',
+                              ? context.bilingual(
+                                  'تحقق من رقم القضية أو اسم الموكل وجرب مرة أخرى.',
+                                  'Check the case number or client name and try again.',
+                                )
+                              : context.bilingual(
+                                  'ابدأ بتسجيل أول قضية للمكتب.',
+                                  'Add the office’s first case to get started.',
+                                ),
                         ),
                       ),
                     );
                   }
 
                   return ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     itemCount: state.cases.length,
                     itemBuilder: (context, index) {
                       final caseItem = state.cases[index];
@@ -213,23 +268,32 @@ class _CasesScreenState extends State<CasesScreen> {
                               children: [
                                 CircleAvatar(
                                   radius: 22,
-                                  backgroundColor: AppColors.primaryNavy.withValues(alpha: 0.08),
-                                  child: const Icon(Icons.gavel, color: AppColors.primaryNavy, size: 22),
+                                  backgroundColor: AppColors.primaryNavy
+                                      .withValues(alpha: 0.08),
+                                  child: const Icon(
+                                    Icons.gavel,
+                                    color: AppColors.primaryNavy,
+                                    size: 22,
+                                  ),
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
                                           Expanded(
                                             child: Text(
-                                              'قضية: ${caseItem.caseEntity.caseNumber}',
-                                              style: const TextStyle(
+                                              context.bilingual(
+                                                'قضية: ${caseItem.caseEntity.caseNumber}',
+                                                'Case: ${caseItem.caseEntity.caseNumber}',
+                                              ),
+                                              style: TextStyle(
                                                 fontWeight: FontWeight.bold,
                                                 fontSize: 15,
-                                                color: AppColors.primaryText,
+                                                color: Theme.of(context).colorScheme.onSurface,
                                               ),
                                             ),
                                           ),
@@ -242,25 +306,36 @@ class _CasesScreenState extends State<CasesScreen> {
                                       const SizedBox(height: 6),
                                       Row(
                                         children: [
-                                          const Icon(Icons.person_outline, size: 14, color: AppColors.secondaryText),
+                                          Icon(
+                                            Icons.person_outline,
+                                            size: 14,
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                          ),
                                           const SizedBox(width: 4),
                                           Text(
-                                            'الموكل: ${caseItem.client.name}',
-                                            style: const TextStyle(
+                                            context.bilingual(
+                                              'الموكل: ${caseItem.client.name}',
+                                              'Client: ${caseItem.client.name}',
+                                            ),
+                                            style: TextStyle(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w500,
-                                              color: AppColors.primaryText,
+                                              color: Theme.of(context).colorScheme.onSurface,
                                             ),
                                           ),
                                           const SizedBox(width: 12),
-                                          const Icon(Icons.shield_outlined, size: 14, color: AppColors.secondaryText),
+                                          Icon(
+                                            Icons.shield_outlined,
+                                            size: 14,
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                          ),
                                           const SizedBox(width: 4),
                                           Expanded(
                                             child: Text(
                                               'الخصم: ${caseItem.caseEntity.opponentName ?? "غير مسجل"}',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 13,
-                                                color: AppColors.secondaryText,
+                                                color: Theme.of(context).colorScheme.onSurfaceVariant,
                                               ),
                                               overflow: TextOverflow.ellipsis,
                                             ),
@@ -271,7 +346,11 @@ class _CasesScreenState extends State<CasesScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.secondaryText),
+                                Icon(
+                                  Icons.arrow_forward_ios,
+                                  size: 14,
+                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                ),
                               ],
                             ),
                           ),
@@ -291,7 +370,10 @@ class _CasesScreenState extends State<CasesScreen> {
           : FloatingActionButton.extended(
               onPressed: () => context.push('/add-case'),
               icon: const Icon(Icons.add),
-              label: const Text('قضية جديدة', style: TextStyle(fontWeight: FontWeight.w600)),
+              label: Text(
+                context.bilingual('قضية جديدة', 'New case'),
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
     );
   }

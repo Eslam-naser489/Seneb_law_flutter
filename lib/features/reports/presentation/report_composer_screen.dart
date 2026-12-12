@@ -1,3 +1,5 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
+import 'package:seneb_law/core/validation/input_rules.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,6 +10,15 @@ import '../../shared/presentation/workspace_load.dart';
 import '../domain/report_models.dart';
 import '../data/report_pdf.dart';
 import 'report_preview_screen.dart';
+
+const _englishReportSections = {
+  'summary': 'Case summary',
+  'development': 'Latest development or decision',
+  'nextSession': 'Next hearing',
+  'requirements': 'What the client needs to do',
+  'finance': 'Financial position',
+  'note': 'Lawyer note',
+};
 
 class ReportComposerScreen extends StatefulWidget {
   const ReportComposerScreen({super.key, required this.caseId});
@@ -46,12 +57,16 @@ class _ReportComposerScreenState extends State<ReportComposerScreen> {
   }
 
   Future<void> template(ReportTemplate template) async {
+    final fieldKey = GlobalKey<FormFieldState<String>>();
     final field = TextEditingController();
     final ok = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(template.name),
-        content: TextField(
+        content: TextFormField(
+          key: fieldKey,
+          validator: InputRules.requiredText,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           controller: field,
           autofocus: true,
           maxLines: 3,
@@ -60,15 +75,15 @@ class _ReportComposerScreenState extends State<ReportComposerScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('رجوع'),
+            child: Text(context.bilingual('رجوع', 'Back')),
           ),
           FilledButton(
             onPressed: () {
-              if (field.text.trim().isNotEmpty) {
+              if (fieldKey.currentState!.validate()) {
                 Navigator.pop(ctx, field.text.trim());
               }
             },
-            child: const Text('إضافة للنص'),
+            child: Text(context.bilingual('إضافة للنص', 'Add to report')),
           ),
         ],
       ),
@@ -81,7 +96,22 @@ class _ReportComposerScreenState extends State<ReportComposerScreen> {
     });
   }
 
+  bool attempted = false;
+  String? sectionError(String value) {
+    if (value.trim().isEmpty) return context.bilingual('أكمل نص القسم أو ألغِ اختياره.', 'Complete the section or clear its selection.');
+    if (RegExp(r'\{\{.*?\}\}').hasMatch(value)) {
+      return context.bilingual('استبدل علامات القالب بالنص المطلوب.', 'Replace template markers with the required text.');
+    }
+    return value.length > 10000 ? context.bilingual('الحد الأقصى للقسم ١٠٠٠٠ حرف.', 'A section can contain at most 10,000 characters.') : null;
+  }
+
   Future<void> preview(ReportContext source) async {
+    setState(() => attempted = true);
+    if (selected
+        .where((k) => k != 'finance')
+        .any((k) => sectionError(fields[k]!.text) != null)) {
+      return;
+    }
     if (busy) return;
     setState(() => busy = true);
     try {
@@ -123,11 +153,16 @@ class _ReportComposerScreenState extends State<ReportComposerScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('إعداد تقرير للموكل'),
+      title: Text(
+        context.bilingual('إعداد تقرير للموكل', 'Prepare client report'),
+      ),
       actions: [
         if (repo.isOwner)
           IconButton(
-            tooltip: 'اسم المكتب وشعاره',
+            tooltip: context.bilingual(
+              'اسم المكتب وشعاره',
+              'Office name and logo',
+            ),
             icon: const Icon(Icons.business_outlined),
             onPressed: busy
                 ? null
@@ -149,12 +184,18 @@ class _ReportComposerScreenState extends State<ReportComposerScreen> {
             source.clientName,
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          const Text(
-            'حدد المحتوى الموجه للموكل. التعديل هنا لا يغير بيانات القضية.',
+          Text(
+            context.bilingual(
+              'حدد المحتوى الموجه للموكل. التعديل هنا لا يغير بيانات القضية.',
+              'Choose the content to share with the client. Edits here apply to the report.',
+            ),
           ),
           if (source.recipient.isNotEmpty)
             Text(
-              'رقم التواصل: ${source.recipient}',
+              context.bilingual(
+                'رقم التواصل: ${source.recipient}',
+                'Contact number: ${source.recipient}',
+              ),
               textDirection: TextDirection.ltr,
             ),
           const SizedBox(height: 12),
@@ -171,8 +212,11 @@ class _ReportComposerScreenState extends State<ReportComposerScreen> {
           ),
           if (source.eligibleNotes.isNotEmpty)
             DropdownButtonFormField<String>(
-              decoration: const InputDecoration(
-                labelText: 'إضافة ملاحظة مؤهلة للتقرير باختيارك',
+              decoration: InputDecoration(
+                labelText: context.bilingual(
+                  'إضافة ملاحظة مؤهلة للتقرير باختيارك',
+                  'Choose an eligible note to include',
+                ),
               ),
               items: [
                 for (final n in source.eligibleNotes)
@@ -201,13 +245,24 @@ class _ReportComposerScreenState extends State<ReportComposerScreen> {
           for (final entry in reportSectionLabels.entries) ...[
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(entry.value),
+              title: Text(
+                context.bilingual(
+                  entry.value,
+                  _englishReportSections[entry.key] ?? entry.value,
+                ),
+              ),
               value: selected.contains(entry.key),
               subtitle: entry.key == 'finance'
                   ? Text(
                       source.financeAllowed
-                          ? 'غير محدد افتراضيًا؛ حساب هذه القضية فقط.'
-                          : 'الحساب المالي خارج نطاق صلاحياتك.',
+                          ? context.bilingual(
+                              'غير محدد افتراضيًا؛ حساب هذه القضية فقط.',
+                              'Optional. Includes the account for this case only.',
+                            )
+                          : context.bilingual(
+                              'الحساب المالي خارج نطاق صلاحياتك.',
+                              'You do not have access to the account.',
+                            ),
                     )
                   : null,
               onChanged:
@@ -224,24 +279,41 @@ class _ReportComposerScreenState extends State<ReportComposerScreen> {
             if (selected.contains(entry.key) && entry.key != 'finance')
               TextField(
                 controller: fields[entry.key],
+                onChanged: attempted ? (_) => setState(() {}) : null,
                 enabled: !busy,
                 minLines: 2,
                 maxLines: 8,
                 maxLength: 10000,
                 decoration: InputDecoration(
-                  labelText: entry.value,
+                  labelText: context.bilingual(
+                    entry.value,
+                    _englishReportSections[entry.key] ?? entry.value,
+                  ),
+                  errorText: attempted
+                      ? sectionError(fields[entry.key]!.text)
+                      : null,
                   border: const OutlineInputBorder(),
                 ),
               ),
           ],
-          const Text(
-            'الرقم القومي والملاحظات الداخلية لا تُضاف تلقائيًا. راجع أي نص تكتبه أو تلصقه.',
+          Text(
+            context.bilingual(
+              'الرقم القومي والملاحظات الداخلية لا تُضاف تلقائيًا. راجع أي نص تكتبه أو تلصقه.',
+              'National ID and internal notes are excluded by default. Review any text you enter or paste.',
+            ),
           ),
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: busy ? null : () => preview(source),
             icon: const Icon(Icons.preview_outlined),
-            label: Text(busy ? 'جارٍ تجهيز المعاينة…' : 'معاينة التقرير'),
+            label: Text(
+              busy
+                  ? context.bilingual(
+                      'جارٍ تجهيز المعاينة…',
+                      'Preparing preview…',
+                    )
+                  : context.bilingual('معاينة التقرير', 'Preview report'),
+            ),
           ),
         ],
       ),
@@ -257,6 +329,7 @@ class ReportBrandingScreen extends StatefulWidget {
 }
 
 class _ReportBrandingScreenState extends State<ReportBrandingScreen> {
+  final nameKey = GlobalKey<FormFieldState<String>>();
   final name = TextEditingController();
   Uint8List? logo;
   bool busy = false;
@@ -284,7 +357,7 @@ class _ReportBrandingScreenState extends State<ReportBrandingScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(workspaceError(e) ?? 'تعذر تحديث هوية المكتب.'),
+            content: Text(workspaceError(e) ?? context.bilingual('تعذر تحديث هوية المكتب.', 'Could not update office branding.')),
           ),
         );
       }
@@ -295,7 +368,11 @@ class _ReportBrandingScreenState extends State<ReportBrandingScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('هوية المكتب في التقارير')),
+    appBar: AppBar(
+      title: Text(
+        context.bilingual('هوية المكتب في التقارير', 'Report branding'),
+      ),
+    ),
     body: FutureBuilder<void>(
       future: ready,
       builder: (context, s) {
@@ -303,55 +380,84 @@ class _ReportBrandingScreenState extends State<ReportBrandingScreen> {
           return const Center(child: CircularProgressIndicator());
         }
         if (s.hasError) {
-          return const Center(child: Text('تعذر تحميل هوية المكتب.'));
+          return Center(
+            child: Text(
+              context.bilingual(
+                'تعذر تحميل هوية المكتب.',
+                'Could not load report branding.',
+              ),
+            ),
+          );
         }
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            TextField(
+            TextFormField(
+              key: nameKey,
+              validator: InputRules.name,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               controller: name,
               maxLength: 150,
-              decoration: const InputDecoration(labelText: 'اسم المكتب'),
+              decoration: InputDecoration(
+                labelText: context.bilingual('اسم المكتب', 'Office name'),
+              ),
             ),
             if (logo != null)
               Image.memory(
                 logo!,
                 height: 90,
-                errorBuilder: (_, _, _) => const Text('الصورة غير سليمة'),
+                errorBuilder: (_, _, _) => Text(
+                  context.bilingual('الصورة غير سليمة', 'Invalid image'),
+                ),
               ),
             OutlinedButton(
               onPressed: busy
                   ? null
-                  : () => run(() async {
-                      final chosen = await FilePicker.pickFiles(
-                        type: FileType.custom,
-                        allowedExtensions: ['png', 'jpg', 'jpeg'],
+                  : () {
+                      final sizeError = context.bilingual(
+                        'اختر صورة لا تزيد على ١ ميجابايت.',
+                        'Choose an image no larger than 1 MB.',
                       );
-                      if (chosen.isEmpty) return;
-                      final bytes = await chosen.single.readAsBytes();
-                      if (bytes.length > 1000000) {
-                        throw const FormatException(
-                          'اختر صورة لا تزيد على ١ ميجابايت.',
+                      run(() async {
+                        final chosen = await FilePicker.pickFiles(
+                          type: FileType.custom,
+                          allowedExtensions: ['png', 'jpg', 'jpeg'],
                         );
-                      }
-                      await validateReportLogo(bytes);
-                      setState(() => logo = bytes);
-                    }),
-              child: const Text('اختيار الشعار'),
+                        if (chosen.isEmpty) return;
+                        final bytes = await chosen.single.readAsBytes();
+                        if (bytes.length > 1000000) {
+                          throw FormatException(sizeError);
+                        }
+                        await validateReportLogo(bytes);
+                        if (!mounted) return;
+                        setState(() => logo = bytes);
+                      });
+                    },
+              child: Text(context.bilingual('اختيار الشعار', 'Choose logo')),
             ),
             TextButton(
               onPressed: busy ? null : () => setState(() => logo = null),
-              child: const Text('إزالة الشعار'),
+              child: Text(context.bilingual('إزالة الشعار', 'Remove logo')),
             ),
-            const Text('التقارير المحفوظة سابقًا تحتفظ بالهوية القديمة.'),
+            Text(
+              context.bilingual(
+                'التقارير المحفوظة سابقًا تحتفظ بالهوية القديمة.',
+                'Previously saved reports keep their original branding.',
+              ),
+            ),
             FilledButton(
               onPressed: busy
                   ? null
                   : () => run(() async {
+                      if (!nameKey.currentState!.validate()) return;
                       await widget.repo.saveReportBranding(name.text, logo);
                       if (context.mounted) Navigator.pop(context);
                     }),
-              child: Text(busy ? 'جارٍ الحفظ…' : 'حفظ'),
+              child: Text(
+                busy
+                    ? context.bilingual('جارٍ الحفظ…', 'Saving…')
+                    : context.bilingual('حفظ', 'Save'),
+              ),
             ),
           ],
         );

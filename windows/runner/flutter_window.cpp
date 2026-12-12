@@ -1,6 +1,10 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <filesystem>
+#include <mmsystem.h>
+#include <flutter/method_channel.h>
+#include <flutter/standard_method_codec.h>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -25,6 +29,31 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  flutter::MethodChannel<flutter::EncodableValue> audio(
+      flutter_controller_->engine()->messenger(), "seneb/notification_audio",
+      &flutter::StandardMethodCodec::GetInstance());
+  audio.SetMethodCallHandler([](const auto& call, auto result) {
+    if (call.method_name() != "play") {
+      result->NotImplemented();
+      return;
+    }
+    const auto* tone = call.arguments() ? std::get_if<int32_t>(call.arguments()) : nullptr;
+    if (!tone || *tone < 1 || *tone > 3) {
+      result->Error("tone", "Unknown notification sound");
+      return;
+    }
+    wchar_t exe[32768]{};
+    GetModuleFileNameW(nullptr, exe, 32768);
+    const wchar_t* files[] = {L"notification.wav", L"notification2.wav", L"notification3.wav"};
+    const auto file = std::filesystem::path(exe).parent_path() /
+        L"data/notification_audio" / files[*tone - 1];
+    if (!PlaySoundW(file.c_str(), nullptr,
+                    SND_FILENAME | SND_ASYNC | SND_NODEFAULT | SND_SYSTEM)) {
+      result->Error("play", "Could not play the notification sound");
+      return;
+    }
+    result->Success();
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {

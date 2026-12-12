@@ -10,6 +10,7 @@ android {
     namespace = "com.example.seneb_law"
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
+    sourceSets.getByName("main").res.srcDir("../../assets/notifications")
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true

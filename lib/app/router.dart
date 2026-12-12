@@ -1,5 +1,8 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
+import 'settings/settings_screen.dart';
 
 import '../core/database/app_repository.dart';
 import '../features/backup/presentation/backup_screen.dart';
@@ -16,6 +19,8 @@ import '../features/search/presentation/global_search_screen.dart';
 import '../features/sessions/presentation/screens/add_session_screen.dart';
 import '../features/shared/presentation/workspace_load.dart';
 import '../features/splash/presentation/splash_screen.dart';
+import '../features/subscription/subscription_controller.dart';
+import '../features/subscription/subscription_ui.dart';
 import '../features/treasury/presentation/screens/treasury_screen.dart';
 import '../features/finance/presentation/client_account_screen.dart';
 import '../features/finance/presentation/finance_dashboard_screen.dart';
@@ -27,9 +32,11 @@ import '../features/templates/presentation/word_screens.dart';
 GoRouter createAppRouter({
   ScopedAppRepository? workspace,
   VoidCallback? onLock,
+  SubscriptionController? subscription,
 }) => GoRouter(
   initialLocation: workspace == null ? '/' : '/dashboard',
   overridePlatformDefaultLocation: true,
+  refreshListenable: subscription,
   redirect: (_, state) {
     if (workspace == null) return null;
     final path = state.uri.path;
@@ -47,9 +54,23 @@ GoRouter createAppRouter({
     }
     return null;
   },
-  errorBuilder: (_, _) =>
-      const Scaffold(body: Center(child: Text('الصفحة غير متاحة.'))),
+  errorBuilder: (context, _) =>
+      Scaffold(body: Center(child: Text(context.bilingual('الصفحة غير متاحة.', 'This page is unavailable.')))),
   routes: [
+    GoRoute(path: '/settings', builder: (_, _) => SettingsScreen(workspace: workspace)),
+    ShellRoute(
+      builder: (context, state, child) => Scaffold(
+        body: child,
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: TextButton.icon(
+            onPressed: () => context.push('/settings'),
+            icon: const Icon(Icons.settings_outlined),
+            label: Text(context.bilingual('إعدادات التطبيق', 'App settings')),
+          ),
+        ),
+      ),
+      routes: [
     GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
     GoRoute(
       path: '/dashboard',
@@ -74,14 +95,19 @@ GoRouter createAppRouter({
     if (workspace == null)
       GoRoute(
         path: '/case-details',
-        builder: (_, state) {
+        builder: (context, state) {
           final record = state.extra;
           return record is CaseWithClient
               ? CaseDetailsScreen(caseWithClient: record)
-              : const Scaffold(body: Center(child: Text('القضية غير متاحة.')));
+              : Scaffold(body: Center(child: Text(context.bilingual('القضية غير متاحة.', 'This case is unavailable.'))));
         },
       ),
     if (workspace != null) ...[
+      if (subscription != null)
+        GoRoute(
+          path: '/subscription',
+          builder: (_, _) => SubscriptionScreen(controller: subscription),
+        ),
       GoRoute(path:'/templates',builder:(_,s)=>WordLibraryScreen(clientId:s.uri.queryParameters['client'],caseId:s.uri.queryParameters['case'])),
       GoRoute(path:'/client/:id/word-documents',builder:(_,s)=>WordHistoryScreen(clientId:s.pathParameters['id']!,caseId:s.uri.queryParameters['case'])),
       GoRoute(
@@ -91,15 +117,15 @@ GoRouter createAppRouter({
       GoRoute(
         path: '/access-denied',
         builder: (context, _) => Scaffold(
-          appBar: AppBar(title: const Text('الصلاحيات')),
+          appBar: AppBar(title: Text(context.bilingual('الصلاحيات', 'Permissions'))),
           body: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('ليس لديك صلاحية لفتح هذه الصفحة.'),
+                Text(context.bilingual('ليس لديك صلاحية لفتح هذه الصفحة.', 'You do not have permission to open this page.')),
                 TextButton(
                   onPressed: () => context.go('/dashboard'),
-                  child: const Text('العودة للأجندة'),
+                  child: Text(context.bilingual('العودة للأجندة', 'Back to agenda')),
                 ),
               ],
             ),
@@ -160,6 +186,8 @@ GoRouter createAppRouter({
         ],
       ),
     ],
+      ],
+    ),
   ],
 );
 

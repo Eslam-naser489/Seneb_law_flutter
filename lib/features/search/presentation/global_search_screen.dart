@@ -1,3 +1,4 @@
+import 'package:seneb_law/app/settings/appearance_settings.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -87,7 +88,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('البحث الموحد')),
+    appBar: AppBar(
+      title: Text(context.bilingual('البحث الموحد', 'Global search')),
+    ),
     body: Column(
       children: [
         Padding(
@@ -97,11 +100,13 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             maxLength: 120,
             autofocus: true,
             decoration: InputDecoration(
-              labelText:
-                  'الاسم، الهاتف، الرقم القومي، القضية، الخصم أو الملاحظات',
+              labelText: context.bilingual(
+                'الاسم، الهاتف، الرقم القومي، القضية، الخصم أو الملاحظات',
+                'Name, phone, national ID, case, opposing party, or notes',
+              ),
               prefixIcon: const Icon(Icons.search),
               suffixIcon: IconButton(
-                tooltip: 'مسح البحث',
+                tooltip: context.bilingual('مسح البحث', 'Clear search'),
                 icon: const Icon(Icons.clear),
                 onPressed: () {
                   _text.clear();
@@ -127,11 +132,15 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     key: ValueKey('lawyer-$_lawyer'),
                     initialValue: _lawyer,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'المحامي'),
+                    decoration: InputDecoration(
+                      labelText: context.bilingual('المحامي', 'Lawyer'),
+                    ),
                     items: [
-                      const DropdownMenuItem(
+                      DropdownMenuItem(
                         value: null,
-                        child: Text('كل المحامين'),
+                        child: Text(
+                          context.bilingual('كل المحامين', 'All lawyers'),
+                        ),
                       ),
                       for (final p in snapshot.data ?? <OfficeLawyerEntity>[])
                         DropdownMenuItem(
@@ -152,16 +161,37 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                   key: ValueKey('status-$_status'),
                   initialValue: _status,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'حالة القضية'),
-                  items: const [
-                    DropdownMenuItem(value: null, child: Text('كل الحالات')),
-                    DropdownMenuItem(value: 'ACTIVE', child: Text('جارية')),
-                    DropdownMenuItem(value: 'ON_HOLD', child: Text('موقوفة')),
-                    DropdownMenuItem(value: 'CLOSED', child: Text('منتهية')),
-                    DropdownMenuItem(value: 'ARCHIVED', child: Text('مؤرشفة')),
+                  decoration: InputDecoration(
+                    labelText: context.bilingual('حالة القضية', 'Case status'),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: null,
+                      child: Text(
+                        context.bilingual('كل الحالات', 'All statuses'),
+                      ),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ACTIVE',
+                      child: Text(context.bilingual('جارية', 'Active')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ON_HOLD',
+                      child: Text(context.bilingual('موقوفة', 'On hold')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'CLOSED',
+                      child: Text(context.bilingual('منتهية', 'Closed')),
+                    ),
+                    DropdownMenuItem(
+                      value: 'ARCHIVED',
+                      child: Text(context.bilingual('مؤرشفة', 'Archived')),
+                    ),
                     DropdownMenuItem(
                       value: 'LEGACY',
-                      child: Text('حالة قديمة'),
+                      child: Text(
+                        context.bilingual('حالة قديمة', 'Legacy status'),
+                      ),
                     ),
                   ],
                   onChanged: (value) {
@@ -175,20 +205,22 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 child: DropdownButtonFormField<ArchiveFilter>(
                   key: ValueKey(_archive),
                   initialValue: _archive,
-                    isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'الموكلون'),
-                  items: const [
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: context.bilingual('الموكلون', 'Clients'),
+                  ),
+                  items: [
                     DropdownMenuItem(
                       value: ArchiveFilter.active,
-                      child: Text('النشطون'),
+                      child: Text(context.bilingual('النشطون', 'Active')),
                     ),
                     DropdownMenuItem(
                       value: ArchiveFilter.archived,
-                      child: Text('المؤرشفون'),
+                      child: Text(context.bilingual('المؤرشفون', 'Archived')),
                     ),
                     DropdownMenuItem(
                       value: ArchiveFilter.all,
-                      child: Text('الكل'),
+                      child: Text(context.bilingual('الكل', 'All')),
                     ),
                   ],
                   onChanged: (value) {
@@ -208,7 +240,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
 
   Widget _results() {
     if (_loading) {
-      return const AppLoadingIndicator(message: 'جارٍ البحث...');
+      return AppLoadingIndicator(
+        message: context.bilingual('جارٍ البحث...', 'Searching…'),
+      );
     }
     if (_failed) {
       return Center(
@@ -219,11 +253,16 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
             children: [
               const Icon(Icons.error_outline, size: 48, color: AppColors.error),
               const SizedBox(height: 12),
-              const Text('تعذر إتمام البحث.'),
+              Text(
+                context.bilingual(
+                  'تعذر إتمام البحث.',
+                  'Could not complete the search.',
+                ),
+              ),
               const SizedBox(height: 16),
               OutlinedButton(
                 onPressed: () => _search(now: true),
-                child: const Text('إعادة المحاولة'),
+                child: Text(context.bilingual('إعادة المحاولة', 'Retry')),
               ),
             ],
           ),
@@ -231,13 +270,19 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       );
     }
     if (_text.text.trim().isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(32),
           child: AppEmptyState(
             icon: Icons.search,
-            title: 'اكتب اسمًا أو رقمًا للبحث',
-            subtitle: 'يمكنك البحث باسم الموكل، رقم الهاتف، الرقم القومي، أو رقم القضية.',
+            title: context.bilingual(
+              'اكتب اسمًا أو رقمًا للبحث',
+              'Enter a name or number to search',
+            ),
+            subtitle: context.bilingual(
+              'يمكنك البحث باسم الموكل، رقم الهاتف، الرقم القومي، أو رقم القضية.',
+              'Search by client name, phone number, national ID, or case number.',
+            ),
           ),
         ),
       );
@@ -249,10 +294,16 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const AppEmptyState(
+              AppEmptyState(
                 icon: Icons.search_off_outlined,
-                title: 'لا توجد نتائج مطابقة للبحث',
-                subtitle: 'جرّب البحث بكلمات أخرى أو تحقق من الفلاتر المحددة.',
+                title: context.bilingual(
+                  'لا توجد نتائج مطابقة للبحث',
+                  'No matching results',
+                ),
+                subtitle: context.bilingual(
+                  'جرّب البحث بكلمات أخرى أو تحقق من الفلاتر المحددة.',
+                  'Try another search or check your filters.',
+                ),
               ),
               if (_lawyer != null ||
                   _status != null ||
@@ -266,7 +317,9 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     _archive = ArchiveFilter.active;
                     _search(now: true);
                   },
-                  label: const Text('مسح الفلاتر'),
+                  label: Text(
+                    context.bilingual('مسح الفلاتر', 'Clear filters'),
+                  ),
                 ),
               ],
             ],
@@ -282,7 +335,14 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       padding: const EdgeInsets.all(12),
       children: [
         if (_hits.length == 200)
-          const ListTile(title: Text('تُعرض أول ٢٠٠ نتيجة. ضيّق نطاق البحث.')),
+          ListTile(
+            title: Text(
+              context.bilingual(
+                'تُعرض أول ٢٠٠ نتيجة. ضيّق نطاق البحث.',
+                'Showing the first 200 results. Narrow your search.',
+              ),
+            ),
+          ),
         for (final group in groups.values)
           Card(
             child: Column(
@@ -292,7 +352,8 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                   title: Text(group.first.name),
                   subtitle: Text(
                     [
-                      if (group.first.archived) 'مؤرشف',
+                      if (group.first.archived)
+                        context.bilingual('مؤرشف', 'Archived'),
                       for (final hit in group.where((h) => h.caseId == null))
                         _match(hit.match),
                     ].join(' · '),
@@ -311,7 +372,12 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                       start: 48,
                       end: 16,
                     ),
-                    title: Text('قضية ${hit.caseNumber}'),
+                    title: Text(
+                      context.bilingual(
+                        'قضية ${hit.caseNumber}',
+                        'Case ${hit.caseNumber}',
+                      ),
+                    ),
                     subtitle: Text(_match(hit.match)),
                     onTap: () => _open(hit),
                   ),

@@ -19,7 +19,7 @@ class PdfHelper {
     final bundle = fontBundle ?? rootBundle;
     final regular = pw.Font.ttf(await bundle.load(regularFontAsset));
     final bold = pw.Font.ttf(await bundle.load(boldFontAsset));
-    final pdf = pw.Document(title: title, author: 'سِنِب للمحاماة');
+    final pdf = pw.Document(title: title, author: 'Seneb');
 
     pdf.addPage(
       pw.MultiPage(
@@ -64,14 +64,17 @@ class PdfHelper {
                   ),
                   _line('الموكل: ${sessions[index].client.name}'),
                   _line(
-                    'موعد الجلسة: ${_date(sessions[index].session.sessionDate)} '
-                    '${_time(sessions[index].session.sessionDate)}',
+                    'موعد الجلسة: ${_appointment(sessions[index].session.sessionDate)}',
                   ),
                   _line('المحكمة: ${sessions[index].session.courtLocation}'),
                   _line(
                     'الدائرة: ${_value(sessions[index].session.circleNumber)}',
                   ),
                   _line('القرار: ${_value(sessions[index].session.decision)}'),
+                  if (sessions[index].nextHearing != null)
+                    _line(
+                      'الجلسة التالية: ${_appointment(sessions[index].nextHearing!.sessionDate)}',
+                    ),
                   pw.Divider(color: PdfColors.grey400),
                   pw.SizedBox(height: 8),
                 ],
@@ -112,6 +115,11 @@ class PdfHelper {
 
   static String _time(DateTime date) =>
       '${_two(date.hour)}:${_two(date.minute)}';
+
+  static String _appointment(DateTime date) =>
+      date.hour == 0 && date.minute == 0
+      ? _date(date)
+      : '${_date(date)} ${_time(date)}';
 
   static String _two(int value) => value.toString().padLeft(2, '0');
 }
