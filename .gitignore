@@ -79,6 +79,8 @@ app.*.map.json
 *.hprof
 **/key.properties
 **/local.properties
+/subscription-admin/config.js
+/supabase/.temp/
 
 # Nested build and native-tool caches
 **/build/
