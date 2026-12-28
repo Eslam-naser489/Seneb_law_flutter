@@ -80,7 +80,7 @@ class _AccountScreenState extends State<AccountScreen> {
     if (_busy) return;
     final email = SubscriptionService.normalizeEmail(_email.text);
     final code = PinHasher.normalize(_code.text.trim());
-    if (!SubscriptionService.configured) {
+    if (!widget.auth.configured) {
       setState(
         () => _error = tr(
           'يلزم ربط هذه النسخة بخدمة الحسابات أولاً.',
