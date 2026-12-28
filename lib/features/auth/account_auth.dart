@@ -247,6 +247,7 @@ class AccountAuth {
   });
 
   Future<VerifiedAccount> google() async {
+    SubscriptionService.requireClientConfiguration();
     final random = Random.secure();
     String encode(List<int> bytes) =>
         base64Url.encode(bytes).replaceAll('=', '');

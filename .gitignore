@@ -79,8 +79,16 @@ app.*.map.json
 *.hprof
 **/key.properties
 **/local.properties
+**/config.local.json
 /subscription-admin/config.js
 /supabase/.temp/
+
+# Application distribution artifacts (never commit installers)
+*.apk
+*.aab
+*.exe
+*.msix
+*.msixbundle
 
 # Nested build and native-tool caches
 **/build/

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +52,46 @@ void main() {
       final back = SubscriptionStatus.fromJson(active().toJson());
       expect(back.state, SubscriptionState.active);
       expect(back.expiresAt, active().expiresAt);
+    });
+  });
+
+  group('client configuration', () {
+    const url = 'https://example.test';
+    const key = 'sb_publishable_example';
+    String legacyKey(String role) {
+      final payload = base64Url
+          .encode(utf8.encode(jsonEncode({'role': role})))
+          .replaceAll('=', '');
+      return 'header.$payload.signature';
+    }
+
+    test('allows HTTPS and only public keys', () {
+      expect(SubscriptionService.validClientConfiguration(url, key), isTrue);
+      expect(
+        SubscriptionService.validClientConfiguration(url, legacyKey('anon')),
+        isTrue,
+      );
+      for (final bad in [
+        '',
+        'sb_secret_example',
+        legacyKey('service_role'),
+        'bad.jwt.value',
+      ]) {
+        expect(SubscriptionService.validClientConfiguration(url, bad), isFalse);
+      }
+    });
+
+    test('rejects insecure or ambiguous destinations', () {
+      for (final bad in [
+        '',
+        'http://example.test',
+        'https://user@example.test',
+        'https://example.test/path',
+        'https://example.test?x=1',
+        'https://example.test#fragment',
+      ]) {
+        expect(SubscriptionService.validClientConfiguration(bad, key), isFalse);
+      }
     });
   });
 

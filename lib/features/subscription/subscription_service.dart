@@ -27,9 +27,7 @@ class AuthRejected implements Exception {
 }
 
 /// يتواصل مع Supabase: كود تأكيد على الإيميل ثم دالة check_subscription.
-/// الإعدادات تتحط وقت البناء:
-///   --dart-define=SUPABASE_URL=https://xxxx.supabase.co
-///   --dart-define=SUPABASE_ANON_KEY=...
+/// Supply the client configuration at build time (see config.example.json).
 class SubscriptionService {
   SubscriptionService({
     required this.directory,
@@ -40,23 +38,57 @@ class SubscriptionService {
   }) : _api = api ?? httpApi,
        _clock = clock ?? DateTime.now;
 
-  static const url = String.fromEnvironment(
-    'SUPABASE_URL',
-    defaultValue: 'https://fwdoirnmyazhfkxdafim.supabase.co',
-  );
-  // Only the client publishable key belongs in a distributed app.
+  static const url = String.fromEnvironment('SUPABASE_URL');
   static const _key = String.fromEnvironment(
-    'SUPABASE_ANON_KEY',
-    defaultValue: 'sb_publishable_iaRbmHqK6bhVwIVp3oNorQ_uI3gFG5v',
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: String.fromEnvironment('SUPABASE_ANON_KEY'),
   );
   static const configured = url != '' && _key != '';
 
+  /// Validates public client configuration before sending credentials.
+  static bool validClientConfiguration(String url, String key) {
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        (uri.path.isNotEmpty && uri.path != '/')) {
+      return false;
+    }
+    if (RegExp(r'^sb_publishable_[A-Za-z0-9_-]+$').hasMatch(key)) {
+      return true;
+    }
+    // Older installations may still use a legacy anon JWT. Never send a
+    // service_role JWT or a server-only secret from the client.
+    try {
+      final parts = key.split('.');
+      if (parts.length != 3 || parts.any((part) => part.isEmpty)) return false;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      return payload is Map && payload['role'] == 'anon';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static void requireClientConfiguration() {
+    if (!validClientConfiguration(url, _key)) {
+      throw StateError('Missing or invalid public account configuration');
+    }
+  }
+
   static Future<bool> googleEnabled() async {
+    requireClientConfiguration();
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
       final request = await client.getUrl(
         Uri.parse(url).resolve('/auth/v1/settings'),
       );
+      request.followRedirects = false;
       request.headers.set('apikey', _key);
       final response = await request.close().timeout(
         const Duration(seconds: 10),
@@ -290,6 +322,7 @@ class SubscriptionService {
     Map<String, Object?> body, {
     String? bearer,
   }) async {
+    requireClientConfiguration();
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
       final req = await client
@@ -298,6 +331,7 @@ class SubscriptionService {
             Uri.parse('${url.replaceFirst(RegExp(r'/+$'), '')}/$path'),
           )
           .timeout(const Duration(seconds: 8));
+      req.followRedirects = false;
       req.headers
         ..set('apikey', _key)
         ..contentType = ContentType.json;

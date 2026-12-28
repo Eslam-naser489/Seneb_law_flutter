@@ -28,17 +28,25 @@ create table if not exists public.payments (
 -- the functions below (which the app is allowed to call) can touch them.
 alter table public.subscriptions enable row level security;
 alter table public.payments enable row level security;
-revoke all on public.subscriptions, public.payments from anon, authenticated;
+revoke all on public.subscriptions, public.payments from public, anon, authenticated;
 
--- The only thing the app can call. The user must be signed in with the email
--- code; the email comes from the signed token, so nobody can ask about
--- someone else's email.
+-- The caller must have a verified account and a current Auth session.
+-- The current account email must agree with the signed token.
 create or replace function public.check_subscription()
 returns json
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = pg_catalog
 as $$
-declare r public.subscriptions; e text := lower(coalesce(auth.jwt() ->> 'email', ''));
+declare r public.subscriptions; e text;
 begin
+  select lower(u.email) into e from auth.users u
+    join auth.sessions s on s.user_id = u.id
+    where u.id = auth.uid() and s.id = (auth.jwt()->>'session_id')::uuid
+      and (s.not_after is null or s.not_after > now())
+      and u.email_confirmed_at is not null and u.deleted_at is null
+      and (u.banned_until is null or u.banned_until <= now());
+  if nullif(e, '') is null or e is distinct from lower(auth.jwt()->>'email') then
+    raise exception 'Verified active session required' using errcode = '42501';
+  end if;
   select * into r from public.subscriptions where email = e;
   if not found then
     return json_build_object('status', 'not_found', 'server_time', now());
@@ -59,7 +67,7 @@ grant execute on function public.check_subscription() to authenticated;
 create or replace function public.add_payment(
   p_email text, p_kind text, p_method text default null, p_name text default null)
 returns timestamptz
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = pg_catalog
 as $$
 declare m int; amt int; base timestamptz; new_end timestamptz;
 begin
@@ -71,16 +79,16 @@ begin
   else raise exception 'kind must be monthly, half or year'; end if;
 
   select greatest(now(), coalesce(
-    (select expires_at from subscriptions where email = lower(p_email)), now()))
+    (select expires_at from public.subscriptions where email = lower(p_email)), now()))
     into base;
   new_end := base + make_interval(months => m);
 
-  insert into subscriptions(email, name, expires_at, plan)
+  insert into public.subscriptions(email, name, expires_at, plan)
     values (lower(p_email), p_name, new_end, p_kind)
   on conflict (email) do update
     set expires_at = new_end, plan = p_kind,
         name = coalesce(p_name, subscriptions.name), updated_at = now();
-  insert into payments(email, kind, months, amount_egp, method)
+  insert into public.payments(email, kind, months, amount_egp, method)
     values (lower(p_email), p_kind, m, amt, p_method);
   return new_end;
 end $$;
@@ -90,7 +98,7 @@ end $$;
 create or replace function public.grant_free(
   p_email text, p_days int default 30, p_note text default null, p_name text default null)
 returns timestamptz
-language plpgsql security definer set search_path = public
+language plpgsql security definer set search_path = pg_catalog
 as $$
 declare base timestamptz; new_end timestamptz;
 begin
@@ -98,15 +106,15 @@ begin
   p_email := trim(p_email);
   perform pg_advisory_xact_lock(hashtextextended(lower(p_email),0));
   select greatest(now(), coalesce(
-    (select expires_at from subscriptions where email = lower(p_email)), now()))
+    (select expires_at from public.subscriptions where email = lower(p_email)), now()))
     into base;
   new_end := base + make_interval(days => p_days);
-  insert into subscriptions(email, name, expires_at, plan, note)
+  insert into public.subscriptions(email, name, expires_at, plan, note)
     values (lower(p_email), p_name, new_end, 'free', p_note)
   on conflict (email) do update
     set expires_at = new_end, plan = 'free', note = coalesce(p_note, subscriptions.note),
         name = coalesce(p_name, subscriptions.name), updated_at = now();
-  insert into payments(email, kind, months, days, amount_egp, method, note)
+  insert into public.payments(email, kind, months, days, amount_egp, method, note)
     values (lower(p_email), 'free', 0, p_days, 0, 'free', p_note);
   return new_end;
 end $$;
@@ -130,7 +138,7 @@ revoke all on public.activation_codes, public.subscription_events from public, a
 
 create or replace function public.issue_activation(p_email text,p_plan text,p_days int,
   p_method text,p_note text,p_name text,p_actor uuid)
-returns text language plpgsql set search_path = pg_catalog, public as $$
+returns text language plpgsql set search_path = pg_catalog as $$
 declare code text := replace(gen_random_uuid()::text,'-','');
 begin
   p_email := lower(trim(p_email));
@@ -147,9 +155,17 @@ end $$;
 
 create or replace function public.redeem_activation(p_code text)
 returns json language plpgsql security definer set search_path = pg_catalog as $$
-declare e text := lower(auth.jwt()->>'email'); c public.activation_codes;
+declare e text; c public.activation_codes;
 begin
-  if auth.uid() is null or e is null then raise exception 'login required'; end if;
+  select lower(u.email) into e from auth.users u
+    join auth.sessions s on s.user_id = u.id
+    where u.id = auth.uid() and s.id = (auth.jwt()->>'session_id')::uuid
+      and (s.not_after is null or s.not_after > now())
+      and u.email_confirmed_at is not null and u.deleted_at is null
+      and (u.banned_until is null or u.banned_until <= now());
+  if nullif(e, '') is null or e is distinct from lower(auth.jwt()->>'email') then
+    raise exception 'Verified active session required' using errcode = '42501';
+  end if;
   perform pg_advisory_xact_lock(hashtextextended(e,0));
   update public.activation_codes set used_at=now() where email=e
     and digest=sha256(convert_to(trim(p_code),'UTF8')) and used_at is null
@@ -194,4 +210,4 @@ commit;
 --   select add_payment('ahmed@gmail.com', 'year', 'bank');
 --   select grant_free('mona@gmail.com', 30, 'friend, free month', 'Mona');
 --   select revoke_subscription('ahmed@gmail.com');
---   select email, name, plan, expires_at from subscriptions order by expires_at;
+--   select email, name, plan, expires_at from public.subscriptions order by expires_at;

@@ -14,7 +14,7 @@ createServer(async (req, res) => {
   }
   try {
     const data = await readFile(join(__dirname, file[0]));
-    res.writeHead(200, {'Content-Type': file[1] + '; charset=utf-8', 'Cache-Control': 'no-store'});
+    res.writeHead(200, {'Content-Type': file[1] + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer'});
     res.end(data);
   } catch {
     res.writeHead(500).end();
