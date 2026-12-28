@@ -1,5 +1,7 @@
 # Seneb office sync
 
+> Supabase server files and setup SQL are maintained privately; restore them at their original paths before running the server setup instructions.
+
 The mobile and desktop clients use the same Supabase account ID. Only an office owner starts
 the synchronizer. Staff accounts with narrower permissions must not receive a full office
 snapshot. Device-specific settings outside the office database, subscription state and

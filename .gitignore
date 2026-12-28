@@ -79,8 +79,12 @@ app.*.map.json
 *.hprof
 **/key.properties
 **/local.properties
+**/config.local.json
 /subscription-admin/config.js
-/supabase/.temp/
+
+# Private Supabase backend sources and setup SQL
+/supabase/
+/docs/subscription/*.sql
 
 # Nested build and native-tool caches
 **/build/
