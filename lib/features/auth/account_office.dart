@@ -20,11 +20,16 @@ import '../lawyers/domain/office_models.dart';
 String _digest(String value) => sha256.convert(utf8.encode(value)).toString();
 
 class AccountOffice {
-  AccountOffice(this.root, this.account);
+  AccountOffice(
+    this.root,
+    this.account, {
+    String serverUrl = SubscriptionService.url,
+  }) : _serverUrl = serverUrl;
   final Directory root;
   final VerifiedAccount account;
+  final String _serverUrl;
   late final _identity = _digest(
-    '${Uri.parse(SubscriptionService.url).origin}:${account.id}',
+    '${Uri.parse(_serverUrl).origin}:${account.id}',
   );
   late final _links = Directory(p.join(root.path, 'account-links'));
   late final _file = File(p.join(_links.path, '$_identity.bin'));

@@ -8,6 +8,7 @@ import 'package:seneb_law/features/subscription/subscription_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const server = 'https://example.test';
   final alice = VerifiedAccount('alice', 'alice@example.org', 'a' * 64);
   final bob = VerifiedAccount('bob', 'bob@example.org', 'b' * 64);
   late Directory root;
@@ -118,11 +119,19 @@ void main() {
   );
 
   test('saved link authenticates the account and refuses tampering', () async {
-    final store = AccountOffice(root, alice);
+    final store = AccountOffice(root, alice, serverUrl: server);
     await store.save(root, 'private test phrase');
     await File('${root.path}/seneb_law_db.sqlite').create();
     expect((await store.saved())!.$2, 'private test phrase');
-    expect(await AccountOffice(root, bob).saved(), isNull);
+    expect(await AccountOffice(root, bob, serverUrl: server).saved(), isNull);
+    expect(
+      await AccountOffice(
+        root,
+        alice,
+        serverUrl: 'https://other.example.test',
+      ).saved(),
+      isNull,
+    );
     final file =
         Directory('${root.path}/account-links').listSync().single as File;
     final bytes = await file.readAsBytes();
@@ -134,7 +143,7 @@ void main() {
   test(
     'new encrypted office reopens the same staff profile only for its account',
     () async {
-      final store = AccountOffice(root, alice);
+      final store = AccountOffice(root, alice, serverUrl: server);
       final phrase = store.generatedPhrase;
       expect(PinHasher.valid(store.ownerPin), isTrue);
       final folder = store.officeFor(phrase);
@@ -142,7 +151,7 @@ void main() {
       final id = first.access.session!.person.id;
       await first.access.linkAccount(store.fingerprint);
       await first.close();
-      final other = await AccountOffice(root, bob).open(folder, phrase);
+      final other = await AccountOffice(root, bob, serverUrl: server).open(folder, phrase);
       expect(other.access.session, isNull);
       await other.close();
       final second = await store.open(folder, phrase);
