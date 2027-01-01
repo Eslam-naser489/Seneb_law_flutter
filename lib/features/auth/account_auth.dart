@@ -21,8 +21,10 @@ class AccountAuth {
   AccountAuth({
     this.api = SubscriptionService.httpApi,
     this.storage = const FlutterSecureStorage(),
+    this.configured = SubscriptionService.configured,
   });
   final ApiCall api;
+  final bool configured;
   final FlutterSecureStorage storage;
   final _changes = WriteCoordinator();
   static const _deviceKey = 'seneb.installation.v1';
@@ -247,6 +249,7 @@ class AccountAuth {
   });
 
   Future<VerifiedAccount> google() async {
+    SubscriptionService.requireClientConfiguration();
     final random = Random.secure();
     String encode(List<int> bytes) =>
         base64Url.encode(bytes).replaceAll('=', '');

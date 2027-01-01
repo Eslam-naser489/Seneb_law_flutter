@@ -1,11 +1,26 @@
 const el = id => document.getElementById(id);
 let token = '';
+function validClientConfiguration(url, key) {
+  try {
+    const uri = new URL(url);
+    if (uri.protocol !== 'https:' || !uri.hostname || uri.username ||
+        uri.password || uri.search || uri.hash || uri.pathname !== '/') return false;
+    if (/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return true;
+    const parts = key.split('.');
+    if (parts.length !== 3 || parts.some(part => !part)) return false;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return payload?.role === 'anon';
+  } catch {
+    return false;
+  }
+}
 async function call(path, body) {
   if (typeof SUPABASE_URL !== 'string' || !SUPABASE_URL ||
-      typeof SUPABASE_ANON_KEY !== 'string' || !SUPABASE_ANON_KEY) {
-    throw Error('انسخ config.example.js إلى config.js واضبط رابط المشروع والمفتاح العام.');
+      typeof SUPABASE_ANON_KEY !== 'string' ||
+      !validClientConfiguration(SUPABASE_URL, SUPABASE_ANON_KEY)) {
+    throw Error('انسخ config.example.js إلى config.js واضبط رابط HTTPS للمشروع والمفتاح العام فقط.');
   }
-  const res = await fetch(SUPABASE_URL + '/' + path, {method:'POST', headers:{
+  const res = await fetch(SUPABASE_URL.replace(/\/+$/, '') + '/' + path, {method:'POST', redirect:'error', headers:{
     apikey:SUPABASE_ANON_KEY, ...(token && {Authorization:'Bearer ' + token}), 'Content-Type':'application/json'
   }, body:JSON.stringify(body)});
   const data = await res.json().catch(() => ({}));

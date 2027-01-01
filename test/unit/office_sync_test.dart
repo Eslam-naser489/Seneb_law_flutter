@@ -84,7 +84,7 @@ void main() {
       final cloud = OfficeCloud(account, server.call);
       final root = await Directory.systemTemp.createTemp('seneb-sync-');
       addTearDown(() => root.delete(recursive: true));
-      final store = AccountOffice(root, account);
+      final store = AccountOffice(root, account, serverUrl: 'https://example.test');
       final first = await store.open(
         store.officeFor(store.generatedPhrase),
         store.generatedPhrase,
@@ -122,6 +122,7 @@ void main() {
       final second = (await AccountOffice(
         await root.createTemp('phone'),
         account,
+        serverUrl: 'https://example.test',
       ).restoreCloud(cloud))!;
       addTearDown(second.close);
       expect(second.access.session!.person.id, owner);

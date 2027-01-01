@@ -15,6 +15,7 @@ void main() {
       addTearDown(tester.view.reset);
       final calls = <String>[];
       final auth = AccountAuth(
+        configured: true,
         api: (path, body, {bearer}) async {
           calls.add(path);
           if (path == 'auth/v1/otp') {

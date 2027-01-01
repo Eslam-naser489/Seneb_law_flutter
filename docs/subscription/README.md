@@ -10,6 +10,13 @@
 4. أنشئ مستخدم المسؤول بإيميلك في Authentication → Users وأكّد عنوانه. انسخ معرّف المستخدم UUID. اللوحة تسمح لهذا الحساب وحده بالإدارة.
 5. جهّز عنوان إرسال موثّقًا ومفتاح API لدى Resend لرسائل تفعيل الاشتراك. رسائل الدخول تأتي من Supabase Auth.
 
+## تحديث أمان مشروع موجود
+
+لا تعِد تشغيل إعداد المشروع بالكامل على قاعدة بيانات الإنتاج. خذ نسخة احتياطية من قاعدة البيانات أولاً، وجرّب `docs/subscription/security-hardening.sql` ثم
+`docs/subscription/test_activation.sql` و`supabase/tests/office_sync.sql` على مشروع اختبار مماثل. ملف التحديث لا يحذف بيانات العملاء؛ يعيد ضبط صلاحيات الدوال ويتحقق من حالة حساب وجلسة المصادقة الحالية. بعد نجاح الاختبارات وتجربة تسجيل الدخول والتفعيل والمزامنة، نفّذ ملف التحديث وحده على المشروع الفعلي.
+
+تحقق من RLS والصلاحيات باستخدام Security Advisor في لوحة Supabase. لا تنشر مفاتيح الخدمة أو ملفات الإعداد المحلية، ولا تستخدم مفاتيح الإدارة في التطبيقات الموزعة.
+
 ## تشغيل لوحة المسؤول
 
 1. انسخ `subscription-admin/config.example.js` إلى `subscription-admin/config.js` بجواره. ضع فيه رابط المشروع والمفتاح العام Publishable أو anon. يقرأ المتصفح هذا الملف أثناء التشغيل ويتجاهله Git. احفظ مفتاح الخدمة ومفتاح Resend في أسرار الدالة على Supabase.
@@ -34,10 +41,13 @@
 
 ## بناء تطبيق Flutter
 
-    flutter build apk --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLIC_KEY
-    flutter build windows --dart-define=SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLIC_KEY
+انسخ `config.example.json` إلى `config.local.json` (ملف محلي لا يرفعه Git)، وضع عنوان مشروعك الحالي والمفتاح العام Publishable. لا تستخدم مفتاح Secret أو Service Role.
 
-البناء الافتراضي يستخدم مشروع لوحة سِنِب ومفتاحه العام. عند تغيير المشروع مرّر الإعدادين معًا. نفّذ `supabase/migrations/202612120001_account_keys.sql` في المشروع المستهدف بعد إعداد الاشتراكات. احتفظ بجدول `seneb_private.account_keys` ضمن نسخ الخادم الاحتياطية. يعتمد فتح الربط المحلي على ثبات مفتاح الحساب.
+    flutter run --dart-define-from-file=config.local.json
+    flutter build apk --dart-define-from-file=config.local.json
+    flutter build windows --dart-define-from-file=config.local.json
+
+البناء بدون إعدادات لا يستطيع تسجيل الدخول إلى الحسابات. استخدم نفس عنوان المشروع والمفتاح العام السابقين عند تحديث التطبيق حتى تحافظ على ربط الحساب والجلسات. المفتاح العام يظل قابلاً للاستخراج من التطبيق المجمّع؛ الحماية الفعلية تعتمد على صلاحيات قاعدة البيانات والخادم. اسم المتغير القديم SUPABASE_ANON_KEY ما زال مدعومًا للتوافق. نفّذ `supabase/migrations/202612120001_account_keys.sql` في المشروع المستهدف بعد إعداد الاشتراكات. احتفظ بجدول `seneb_private.account_keys` ضمن نسخ الخادم الاحتياطية. يعتمد فتح الربط المحلي على ثبات مفتاح الحساب.
 
 فعّل Google في إعدادات Supabase Auth باستخدام عميل OAuth من نوع Web application. أضف `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback` إلى روابط الرجوع في Google Cloud. أضف `com.seneblaw.office://auth/callback` و`http://127.0.0.1:43829/auth/callback` إلى قائمة Redirect URLs في Supabase. يُحفظ سر Google في إعدادات المزوّد على الخادم.
 
